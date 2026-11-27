@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { motion, AnimatePresence } from "framer-motion"
+import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "framer-motion"
 import Image from "next/image"
 import { GraduationCap, ExternalLink, Github, DoorOpen, ChevronRight, ArrowDown } from "lucide-react"
 import { Header } from "@/components/header"
@@ -107,6 +107,28 @@ export default function EugeniaSchoolPage() {
 
   const currentStepData = steps[currentStep]
 
+  // "Walk" into the next room: zoom the camera into the hotspot, then swap scenes.
+  const [walkTo, setWalkTo] = useState<{ x: number; y: number } | null>(null)
+  const goTo = (step: number, origin: { x: number; y: number } = { x: 50, y: 58 }) => {
+    if (walkTo) return
+    setWalkTo(origin)
+    window.setTimeout(() => {
+      setCurrentStep(step)
+      setWalkTo(null)
+    }, 700)
+  }
+
+  // Subtle mouse parallax for depth
+  const pointerX = useMotionValue(0)
+  const pointerY = useMotionValue(0)
+  const parallaxX = useSpring(useTransform(pointerX, [-0.5, 0.5], [14, -14]), { stiffness: 50, damping: 15 })
+  const parallaxY = useSpring(useTransform(pointerY, [-0.5, 0.5], [10, -10]), { stiffness: 50, damping: 15 })
+  const handleSceneMove = (event: React.MouseEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    pointerX.set((event.clientX - rect.left) / rect.width - 0.5)
+    pointerY.set((event.clientY - rect.top) / rect.height - 0.5)
+  }
+
   const centerScene = useCallback(() => {
     const scene = sceneScrollRef.current
     if (!scene) return
@@ -143,7 +165,7 @@ export default function EugeniaSchoolPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: 0.2 }}
             className="relative h-[calc(100vh-4rem)] overflow-y-auto overflow-x-hidden bg-black"
           >
 
@@ -152,40 +174,77 @@ export default function EugeniaSchoolPage() {
               ref={sceneScrollRef}
               className="h-[calc(100vh-4rem)] w-full overflow-x-auto overflow-y-hidden bg-black overscroll-x-contain [-webkit-overflow-scrolling:touch] md:h-auto md:overflow-x-visible"
             >
-            <div className="relative mx-0 aspect-[16/9] h-full w-[calc((100vh-4rem)*16/9)] min-w-[900px] max-w-none overflow-hidden bg-black md:mx-auto md:h-auto md:w-full md:min-w-0 md:max-w-[1600px]">
-              <Image
-                src={currentStepData.image}
-                alt={currentStepData.title}
-                fill
-                className="object-contain"
-                onLoad={centerScene}
-                priority
-              />
+            <div
+              onMouseMove={handleSceneMove}
+              className="relative mx-0 aspect-[16/9] h-full w-[calc((100vh-4rem)*16/9)] min-w-[900px] max-w-none overflow-hidden bg-black md:mx-auto md:h-auto md:w-full md:min-w-0 md:max-w-[1600px]"
+            >
+              {/* Camera: arrival dolly, parallax and walk-through zoom */}
+              <motion.div
+                className="absolute inset-0"
+                initial={{ scale: 1.18, opacity: 0, filter: "blur(6px)" }}
+                animate={
+                  walkTo
+                    ? { scale: 2.6, opacity: 0, filter: "blur(4px)" }
+                    : { scale: 1, opacity: 1, filter: "blur(0px)" }
+                }
+                transition={{ duration: walkTo ? 0.7 : 0.9, ease: walkTo ? [0.55, 0, 0.9, 0.4] : [0.16, 1, 0.3, 1] }}
+                style={{ transformOrigin: walkTo ? `${walkTo.x}% ${walkTo.y}%` : "50% 55%" }}
+              >
+                <motion.div className="absolute inset-0" style={{ x: parallaxX, y: parallaxY }}>
+                  <motion.div
+                    className="absolute inset-0"
+                    animate={{ scale: [1, 1.05, 1] }}
+                    transition={{ duration: 24, repeat: Infinity, ease: "easeInOut" }}
+                  >
+                    <Image
+                      src={currentStepData.image}
+                      alt={currentStepData.title}
+                      fill
+                      className="object-contain"
+                      onLoad={centerScene}
+                      priority
+                    />
+                    {/* light & vignette */}
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/55" />
+                    <div className="pointer-events-none absolute inset-0 [background:radial-gradient(ellipse_at_50%_45%,transparent_45%,rgba(0,0,0,0.55))]" />
+                    <motion.div
+                      className="pointer-events-none absolute -top-1/4 left-1/4 h-[150%] w-1/3 rotate-12 bg-gradient-to-b from-[#FCBA35]/15 via-[#FCBA35]/5 to-transparent blur-2xl"
+                      animate={{ opacity: [0.35, 0.7, 0.35] }}
+                      transition={{ duration: 7, repeat: Infinity }}
+                    />
 
-              <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/50" />
-
-              {/* Hotspots */}
-              {currentStepData.hotspots?.map((hotspot, index) => (
-                <motion.button
-                  key={index}
-                  onClick={() => setCurrentStep(hotspot.nextStep)}
-                  className="absolute z-30 group cursor-pointer flex items-center"
-                  style={{
-                    left: `${hotspot.x}%`,
-                    top: `${hotspot.y}%`,
-                    transform: "translate(-50%, -50%)",
-                  }}
-                >
-                  <span className="absolute inset-[-8px] rounded-full bg-[#FCBA35]/50 animate-ping" />
-                  <span className="absolute inset-[-4px] rounded-full bg-[#FCBA35]/30 animate-pulse" />
-                  <span className="relative flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-[#FCBA35] to-[#E5A52F] shadow-lg shadow-[#FCBA35]/50 border-2 border-white/70">
-                    <ChevronRight className="w-4 h-4 text-[#8B2346]" />
-                  </span>
-                </motion.button>
-              ))}
+                    {/* Hotspots: glowing doors with the destination name */}
+                    {currentStepData.hotspots?.map((hotspot, index) => (
+                      <motion.button
+                        key={index}
+                        onClick={() => goTo(hotspot.nextStep, { x: hotspot.x, y: hotspot.y })}
+                        className="group absolute z-30 flex cursor-pointer items-center"
+                        style={{ left: `${hotspot.x}%`, top: `${hotspot.y}%`, x: "-50%", y: "-50%" }}
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        transition={{ delay: 0.6 + index * 0.15, type: "spring", stiffness: 200, damping: 14 }}
+                        whileHover={{ scale: 1.12 }}
+                      >
+                        <span className="absolute -inset-3 rounded-full border-2 border-[#FCBA35]/70 animate-ping" />
+                        <span className="absolute -inset-6 rounded-full bg-[#FCBA35]/20 blur-md" />
+                        <span className="relative flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/80 bg-gradient-to-br from-[#FCBA35] to-[#E5A52F] shadow-[0_0_25px_rgba(252,186,53,0.8)]">
+                          <ChevronRight className="h-5 w-5 text-[#8B2346]" />
+                        </span>
+                        <span className="pointer-events-none absolute left-12 whitespace-nowrap rounded-full border border-white/25 bg-black/60 px-3 py-1 text-sm font-semibold text-white opacity-80 backdrop-blur-md transition group-hover:opacity-100">
+                          {steps[hotspot.nextStep]?.title}
+                        </span>
+                      </motion.button>
+                    ))}
+                  </motion.div>
+                </motion.div>
+              </motion.div>
 
               {/* Content directly on image - no card backgrounds */}
-              <div className="absolute inset-0 z-20 flex flex-col justify-between p-4 pointer-events-none">
+              <motion.div
+                animate={{ opacity: walkTo ? 0 : 1 }}
+                transition={{ duration: 0.25 }}
+                className="absolute inset-0 z-20 flex flex-col justify-between p-4 pointer-events-none"
+              >
 
                 {/* Top - Title */}
                 <motion.div
@@ -223,7 +282,7 @@ export default function EugeniaSchoolPage() {
                     <Button
                       size="lg"
                       className="pointer-events-auto bg-[#8B2346] hover:bg-[#6B1A36] text-white shadow-2xl text-lg px-10 py-7 rounded-full"
-                      onClick={() => setCurrentStep(1)}
+                      onClick={() => goTo(1)}
                     >
                       <DoorOpen className="w-6 h-6 mr-3" />
                       {language === "fr" ? "Entrer" : "Enter"}
@@ -383,7 +442,7 @@ export default function EugeniaSchoolPage() {
                     )}
                   </motion.div>
                 )}
-              </div>
+              </motion.div>
 
               {/* Step indicator - right side */}
               {!currentStepData.isLanding && (
