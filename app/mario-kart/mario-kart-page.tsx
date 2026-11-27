@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useCallback } from "react"
+import dynamic from "next/dynamic"
 import { motion, AnimatePresence } from "framer-motion"
 import Image from "next/image"
 import Link from "next/link"
@@ -19,11 +20,15 @@ import {
   FileSpreadsheet,
   Github,
   RotateCcw,
-  Keyboard,
-  ArrowRight as ArrowRightIcon
+  Keyboard
 } from "lucide-react"
 import marioTrack from "@/public/images/mario-track.webp"
 import marioKartCharacter from "@/public/images/mario-kart-character-cropped.webp"
+
+const KartRace = dynamic(() => import("@/components/three/kart-race"), {
+  ssr: false,
+  loading: () => <div className="flex h-full items-center justify-center bg-sky-300/20 text-sm text-white/70">Chargement du circuit…</div>,
+})
 
 export default function MarioKartPage() {
   const { t, language } = useLanguage()
@@ -32,115 +37,33 @@ export default function MarioKartPage() {
   const [currentCheckpoint, setCurrentCheckpoint] = useState(-1)
   const [showContent, setShowContent] = useState(false)
   const [raceComplete, setRaceComplete] = useState(false)
-  const [kartY, setKartY] = useState(50) // vertical position for steering visual
   const [showEasterEgg, setShowEasterEgg] = useState(false)
-  const animationRef = useRef<number | null>(null)
-  const keysPressed = useRef<Set<string>>(new Set())
-  const trackRef = useRef<HTMLDivElement>(null)
+  const [speed, setSpeed] = useState(0)
+  const [cubes, setCubes] = useState({ collected: 0, total: 24 })
+  const [raceId, setRaceId] = useState(0)
 
-  const CHECKPOINT_POSITIONS = [32, 63, 94] // aligned with the two arches and finish gate
-  const FINISH_POSITION = 98
+  const CHECKPOINT_POSITIONS = [25, 55, 85] // % of the lap, matches the 3D gates
 
-  // Handle keyboard controls
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if (!raceStarted || showContent) return
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "a", "d", "w", "s"].includes(e.key)) {
-      e.preventDefault()
-      keysPressed.current.add(e.key)
-    }
-  }, [raceStarted, showContent])
+  const checkpointLabels = [t("mario.checkpoint.context"), t("mario.checkpoint.demo"), t("mario.checkpoint.presentation")]
 
-  const handleKeyUp = useCallback((e: KeyboardEvent) => {
-    keysPressed.current.delete(e.key)
+  const handleProgress = useCallback((fraction: number, kmh: number) => {
+    setProgress(fraction * 100)
+    setSpeed(kmh)
   }, [])
-
-  // Game loop - horizontal movement
-  useEffect(() => {
-    if (!raceStarted || showContent || raceComplete) {
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current)
-        animationRef.current = null
-      }
-      return
-    }
-
-    const gameLoop = () => {
-      // Horizontal movement (left = back, right = forward)
-      if (keysPressed.current.has("ArrowRight") || keysPressed.current.has("d")) {
-        setProgress(prev => Math.min(100, prev + 0.5))
-      }
-      if (keysPressed.current.has("ArrowLeft") || keysPressed.current.has("a")) {
-        setProgress(prev => Math.max(0, prev - 0.3))
-      }
-      
-      // Vertical steering (up/down) for visual effect
-      if (keysPressed.current.has("ArrowUp") || keysPressed.current.has("w")) {
-        setKartY(prev => Math.max(20, prev - 1))
-      }
-      if (keysPressed.current.has("ArrowDown") || keysPressed.current.has("s")) {
-        setKartY(prev => Math.min(80, prev + 1))
-      }
-      
-      animationRef.current = requestAnimationFrame(gameLoop)
-    }
-    
-    animationRef.current = requestAnimationFrame(gameLoop)
-    
-    return () => {
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current)
-      }
-    }
-  }, [raceStarted, showContent, raceComplete])
-
-  // Check for checkpoint triggers
-  useEffect(() => {
-    if (!raceStarted || showContent) return
-    
-    for (let i = 0; i < CHECKPOINT_POSITIONS.length; i++) {
-      if (progress >= CHECKPOINT_POSITIONS[i] && currentCheckpoint < i) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- checkpoint reached: open its content panel
-        setCurrentCheckpoint(i)
-        setShowContent(true)
-        break
-      }
-    }
-    
-    if (progress >= FINISH_POSITION && currentCheckpoint >= CHECKPOINT_POSITIONS.length - 1 && !showContent && !raceComplete) {
-      setRaceComplete(true)
-    }
-  }, [progress, currentCheckpoint, raceStarted, showContent, raceComplete])
-
-  useEffect(() => {
-    window.addEventListener("keydown", handleKeyDown)
-    window.addEventListener("keyup", handleKeyUp)
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown)
-      window.removeEventListener("keyup", handleKeyUp)
-    }
-  }, [handleKeyDown, handleKeyUp])
-
-  // Mouse controls - click right side to accelerate, left to brake
-  const handleTrackClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!raceStarted || showContent || raceComplete) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = (e.clientX - rect.left) / rect.width
-    
-    if (x > 0.5) {
-      // Click on right side - accelerate
-      setProgress(prev => Math.min(100, prev + 5))
-    } else {
-      // Click on left side - brake
-      setProgress(prev => Math.max(0, prev - 3))
-    }
-  }
+  const handleCollect = useCallback((collected: number, total: number) => setCubes({ collected, total }), [])
+  const handleCheckpoint = useCallback((index: number) => {
+    setCurrentCheckpoint(index)
+    setShowContent(true)
+  }, [])
+  const handleFinish = useCallback(() => setRaceComplete(true), [])
 
   const startRace = () => {
     setRaceStarted(true)
     setProgress(0)
     setCurrentCheckpoint(-1)
     setShowContent(false)
-    setKartY(50)
+    setCubes({ collected: 0, total: 24 })
+    setRaceId((id) => id + 1)
   }
 
   const continueRace = () => {
@@ -153,8 +76,6 @@ export default function MarioKartPage() {
     setCurrentCheckpoint(-1)
     setShowContent(false)
     setRaceComplete(false)
-    setKartY(50)
-    keysPressed.current.clear()
   }
 
   return (
@@ -217,9 +138,9 @@ export default function MarioKartPage() {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent" />
                     <div className="absolute bottom-[1.6%] left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-1 text-[10px] font-semibold text-white shadow-lg backdrop-blur-sm sm:text-xs">
-                      <span>{language === "fr" ? "← Reculer" : "← Back"}</span>
+                      <span>{language === "fr" ? "Circuit 3D" : "3D circuit"}</span>
                       <span className="mx-3 text-white/45">|</span>
-                      <span>{language === "fr" ? "Avancer →" : "Forward →"}</span>
+                      <span>{language === "fr" ? "Pilote ton kart" : "Drive your kart"}</span>
                     </div>
                     <motion.div
                       className="absolute left-[3%] top-[74%] w-24 -translate-y-1/2 drop-shadow-[0_6px_7px_rgba(0,0,0,0.45)] sm:w-32"
@@ -259,9 +180,10 @@ export default function MarioKartPage() {
                     <span className="text-sm">{t("mario.controls")}</span>
                   </div>
                   <div className="flex items-center gap-4 text-xs">
-                    <span className="flex items-center gap-1"><ArrowRightIcon className="w-3 h-3" /> {language === "fr" ? "Avancer" : "Forward"}</span>
-                    <span className="flex items-center gap-1"><ArrowLeft className="w-3 h-3" /> {language === "fr" ? "Reculer" : "Back"}</span>
-                    <span>{language === "fr" ? "Clic droit: Accélérer | Clic gauche: Freiner" : "Right click: accelerate | Left click: brake"}</span>
+                    <span>{language === "fr" ? "↑ / Z : accélérer" : "↑ / W: throttle"}</span>
+                    <span>{language === "fr" ? "↓ / S : freiner" : "↓ / S: brake"}</span>
+                    <span>{language === "fr" ? "← → / Q D : tourner" : "← → / A D: steer"}</span>
+                    <span>{language === "fr" ? "R : revenir sur la piste" : "R: back on track"}</span>
                   </div>
                 </div>
               </motion.div>
@@ -302,83 +224,52 @@ export default function MarioKartPage() {
                 </div>
               </div>
 
-              {/* Content Display */}
-              <AnimatePresence mode="wait">
-                {showContent && !raceComplete && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 20 }}
-                    className="mb-6"
-                  >
-                    {currentCheckpoint === 0 && <ContextContent t={t} onContinue={continueRace} />}
-                    {currentCheckpoint === 1 && <DemoContent t={t} onContinue={continueRace} />}
-                    {currentCheckpoint === 2 && <PresentationContent t={t} onContinue={continueRace} />}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* Horizontal Racing Track */}
-              {!showContent && !raceComplete && (
-                <div
-                  ref={trackRef}
-                  onClick={handleTrackClick}
-                  className="relative mt-8 overflow-hidden rounded-2xl border border-white/10 shadow-2xl cursor-pointer select-none"
-                >
-                  <Image
-                    src={marioTrack}
-                    alt="Mario Kart racing track"
-                    priority
-                    className="block h-auto w-full select-none"
+              {/* 3D circuit */}
+              {!raceComplete && (
+                <div className="relative mt-8 h-[min(72vh,640px)] overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
+                  <KartRace
+                    key={raceId}
+                    paused={showContent}
+                    checkpointLabels={checkpointLabels}
+                    onProgress={handleProgress}
+                    onCollect={handleCollect}
+                    onCheckpoint={handleCheckpoint}
+                    onFinish={handleFinish}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" />
-                  <div className="absolute bottom-[1.6%] left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-1 text-[10px] font-semibold text-white shadow-lg backdrop-blur-sm sm:text-xs">
-                    <span>{language === "fr" ? "← Reculer" : "← Back"}</span>
-                    <span className="mx-3 text-white/45">|</span>
-                    <span>{language === "fr" ? "Avancer →" : "Forward →"}</span>
-                  </div>
-                  {/* Checkpoints on track */}
-                  {CHECKPOINT_POSITIONS.map((pos, i) => (
-                    <motion.div
-                      key={i}
-                      className="absolute top-[21%] hidden -translate-x-1/2 flex-col items-center md:flex"
-                      style={{ left: `${pos}%` }}
-                      animate={{ 
-                        scale: progress >= pos - 5 && progress <= pos + 5 ? [1, 1.1, 1] : 1,
-                      }}
-                      transition={{ duration: 0.5, repeat: Infinity }}
-                    >
-                      <div className={`rounded-full px-2 py-1 text-[10px] font-semibold shadow-lg ${
-                        progress >= pos ? "bg-mario-green text-white" : "bg-black/45 text-white/80"
-                      }`}>
-                        {i === 0 ? t("mario.checkpoint.context") : i === 1 ? t("mario.checkpoint.demo") : t("mario.checkpoint.presentation")}
-                      </div>
-                    </motion.div>
-                  ))}
 
-                  {/* Mario Kart - moves horizontally */}
-                  <motion.div
-                    className="absolute"
-                    style={{ 
-                      left: `${Math.min(96, Math.max(4, progress))}%`,
-                      top: `${Math.min(76, Math.max(66, kartY + 14))}%`,
-                    }}
-                    animate={{ 
-                      y: [0, -2, 0],
-                    }}
-                    transition={{ 
-                      y: { duration: 0.15, repeat: Infinity },
-                    }}
-                  >
-                    <div className="relative w-16 -translate-x-1/2 -translate-y-1/2 sm:w-24">
-                      <div className="absolute bottom-0 left-1/2 h-2 w-12 -translate-x-1/2 rounded-full bg-black/35 blur-sm sm:w-16" />
-                      <Image
-                        src={marioKartCharacter}
-                        alt="Mario in his kart"
-                        className="relative h-auto w-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.45)]"
-                      />
+                  {/* HUD */}
+                  <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-2 text-white">
+                    <div className="rounded-xl bg-black/45 px-3 py-2 backdrop-blur">
+                      <span className="text-2xl font-black tabular-nums">{speed}</span>
+                      <span className="ml-1 text-xs font-semibold text-white/70">km/h</span>
                     </div>
-                  </motion.div>
+                    <div className="rounded-xl bg-black/45 px-3 py-2 text-xs font-semibold backdrop-blur">
+                      <span className="mr-1 inline-block h-2.5 w-2.5 rotate-45 bg-cyan-300" />
+                      {language === "fr" ? "Records scrapés" : "Records scraped"} :{" "}
+                      <span className="tabular-nums">{cubes.collected}/{cubes.total}</span>
+                    </div>
+                  </div>
+                  <div className="pointer-events-none absolute right-3 top-3 hidden rounded-xl bg-black/45 px-3 py-2 text-xs text-white/85 backdrop-blur md:block">
+                    {language === "fr" ? "↑ accélérer · ↓ freiner · ← → tourner" : "↑ throttle · ↓ brake · ← → steer"}
+                  </div>
+
+                  {/* Checkpoint content */}
+                  <AnimatePresence>
+                    {showContent && (
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="absolute inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/40 p-3 backdrop-blur-sm sm:p-6"
+                      >
+                        <motion.div initial={{ y: 30, scale: 0.97 }} animate={{ y: 0, scale: 1 }} exit={{ y: 20 }} className="w-full max-w-3xl">
+                          {currentCheckpoint === 0 && <ContextContent t={t} onContinue={continueRace} />}
+                          {currentCheckpoint === 1 && <DemoContent t={t} onContinue={continueRace} />}
+                          {currentCheckpoint === 2 && <PresentationContent t={t} onContinue={continueRace} />}
+                        </motion.div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               )}
 
@@ -447,10 +338,10 @@ export default function MarioKartPage() {
                 />
               <h3 className="mb-2 text-lg font-bold text-foreground">Easter egg - Mario Kart</h3>
               <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
-                <p><strong>{language === "fr" ? "Stack/imports :" : "Stack/imports:"}</strong> {language === "fr" ? "j'utilise `next/image`, Framer Motion, lucide-react, puis les assets `marioTrack` et `marioKartCharacter`." : "I use `next/image`, Framer Motion, lucide-react, then the `marioTrack` and `marioKartCharacter` assets."}</p>
-                <p><strong>{language === "fr" ? "États clés :" : "Key states:"}</strong> {language === "fr" ? "l'expérience est pilotée par `raceStarted`, `progress`, `currentCheckpoint`, `showContent`, `raceComplete` et `kartY`." : "the experience is driven by `raceStarted`, `progress`, `currentCheckpoint`, `showContent`, `raceComplete` and `kartY`."}</p>
-                <p><strong>{language === "fr" ? "Interaction :" : "Interaction:"}</strong> {language === "fr" ? "`keydown` et `keyup` remplissent `keysPressed`, puis une boucle `requestAnimationFrame` fait avancer le kart et déclenche les checkpoints." : "`keydown` and `keyup` populate `keysPressed`, then a `requestAnimationFrame` loop moves the kart forward and triggers checkpoints."}</p>
-                <p><strong>{language === "fr" ? "Astuce :" : "Main trick:"}</strong> {language === "fr" ? "le kart reste un élément `absolute` dont le `left` dépend de `progress`, avec une légère oscillation Motion pour simuler la course." : "the kart stays as an `absolute` element whose `left` depends on `progress`, with a subtle Motion bounce to simulate racing."}</p>
+                <p><strong>{language === "fr" ? "Stack/imports :" : "Stack/imports:"}</strong> {language === "fr" ? "le circuit est en Three.js (`@react-three/fiber`, `drei`), chargé avec `next/dynamic` sans SSR; le kart et la pilote sont modélisés en primitives 3D." : "the circuit uses Three.js (`@react-three/fiber`, `drei`), loaded with `next/dynamic` without SSR; the kart and driver are modelled from 3D primitives."}</p>
+                <p><strong>{language === "fr" ? "États clés :" : "Key states:"}</strong> {language === "fr" ? "la position, le cap et la vitesse du kart vivent dans un `useRef` mis à jour dans `useFrame` (sans re-render); la page ne reçoit que la progression, la vitesse et les checkpoints." : "kart position, heading and speed live in a `useRef` updated inside `useFrame` (no re-render); the page only receives progress, speed and checkpoints."}</p>
+                <p><strong>{language === "fr" ? "Interaction :" : "Interaction:"}</strong> {language === "fr" ? "le circuit est une courbe Catmull-Rom fermée; la progression du tour vient du point de la courbe le plus proche du kart, ce qui déclenche les portiques dans l'ordre." : "the track is a closed Catmull-Rom curve; lap progress comes from the curve point nearest to the kart, which triggers the gates in order."}</p>
+                <p><strong>{language === "fr" ? "Astuce :" : "Main trick:"}</strong> {language === "fr" ? "les cubes cyan sont les « records scrapés » à collecter; hors piste, la vitesse max chute, et la caméra élargit son champ avec la vitesse." : "cyan cubes are the “scraped records” to collect; off-road the top speed drops, and the camera widens its field of view with speed."}</p>
               </div>
             </motion.div>
           </motion.div>
