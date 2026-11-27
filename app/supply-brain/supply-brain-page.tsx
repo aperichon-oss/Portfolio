@@ -4,7 +4,7 @@ import { useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import Image from "next/image"
 import { BarChart3, Bot, Database, LineChart, Leaf, AlertTriangle, Cpu, Layout, Server, X, MapPin, Radar, ExternalLink } from "lucide-react"
-import { ComposableMap, Geographies, Geography, Marker, Line } from "react-simple-maps"
+import dynamic from "next/dynamic"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,13 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { useLanguage } from "@/lib/language-context"
 import { assetPath } from "@/lib/asset-path"
+
+const SupplyGlobe = dynamic(() => import("@/components/three/supply-globe"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full items-center justify-center text-sm text-cyan-200/70">Chargement du globe…</div>
+  ),
+})
 
 // Map points for each step - positioned on real coordinates
 const mapSteps = [
@@ -58,11 +65,6 @@ const hackathonPhotos = {
   finalDemo: assetPath("/images/supply-brain/final-demo.webp"),
 }
 
-type GeoFeature = {
-  rsmKey: string
-  properties?: Record<string, string | undefined>
-}
-
 // Deterministic pseudo-random values: identical on the server-rendered HTML and
 // in the browser, and stable across re-renders (Math.random() was neither).
 function seededRandom(seed: number) {
@@ -80,6 +82,12 @@ const BACKGROUND_DOTS = Array.from({ length: 20 }, (_, i) => ({
 export default function SupplyBrainPage() {
   const { t, language } = useLanguage()
   const [selectedStep, setSelectedStep] = useState<number | null>(null)
+  const [focusedStep, setFocusedStep] = useState<number | null>(null)
+  // Fly the globe camera to the city first, then open the step details.
+  const focusStep = (id: number) => {
+    setFocusedStep(id)
+    window.setTimeout(() => setSelectedStep(id), 850)
+  }
   const [started, setStarted] = useState(false)
   const [showEasterEgg, setShowEasterEgg] = useState(false)
 
@@ -308,124 +316,26 @@ export default function SupplyBrainPage() {
                 <h1 className="text-3xl font-bold text-foreground mb-2">{t("supply.title")}</h1>
                 <p className="text-muted-foreground">
                   {language === "fr" 
-                    ? "Cliquez sur les points pour découvrir chaque étape du projet" 
-                    : "Click on points to discover each project step"}
+                    ? "Faites tourner le globe et cliquez sur une ville pour découvrir chaque étape du projet" 
+                    : "Spin the globe and click a city to discover each project step"}
                 </p>
               </motion.div>
 
               {/* World Map */}
               <Card className="relative overflow-hidden rounded-xl border-cyan-500/20 bg-[radial-gradient(circle_at_50%_15%,rgba(14,165,233,0.18),rgba(15,23,42,0.96)_48%,rgba(2,6,23,1))] shadow-[0_0_50px_rgba(6,182,212,0.12)]">
                 <div className="pointer-events-none absolute inset-0 opacity-45 [background-image:linear-gradient(rgba(34,211,238,0.09)_1px,transparent_1px),linear-gradient(90deg,rgba(34,211,238,0.09)_1px,transparent_1px)] [background-size:38px_38px]" />
-                <div className="pointer-events-none absolute left-0 right-0 top-1/2 h-px bg-cyan-300/20" />
-                <div className="relative overflow-x-auto overflow-y-hidden">
-                  <div className="relative aspect-[2/1] min-w-[720px] md:min-w-0 md:min-h-[360px]">
-                    <ComposableMap
-                      projection="geoMercator"
-                      projectionConfig={{ scale: 125, center: [20, 28] }}
-                      style={{ width: "100%", height: "100%" }}
-                    >
-                    <defs>
-                      <linearGradient id="techMapLand" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#0f766e" />
-                        <stop offset="55%" stopColor="#155e75" />
-                        <stop offset="100%" stopColor="#1e3a8a" />
-                      </linearGradient>
-                      <linearGradient id="techRoute" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="#22D3EE" />
-                        <stop offset="50%" stopColor="#34D399" />
-                        <stop offset="100%" stopColor="#A78BFA" />
-                      </linearGradient>
-                      <filter id="mapGlow">
-                        <feGaussianBlur stdDeviation="2.5" result="coloredBlur" />
-                        <feMerge>
-                          <feMergeNode in="coloredBlur" />
-                          <feMergeNode in="SourceGraphic" />
-                        </feMerge>
-                      </filter>
-                    </defs>
-
-                    <Geographies geography={geoUrl}>
-                      {({ geographies }: { geographies: GeoFeature[] }) =>
-                        geographies.map((geo) => {
-                          const geographyName = String(
-                            geo.properties?.name ||
-                            geo.properties?.NAME ||
-                            geo.properties?.NAME_LONG ||
-                            ""
-                          )
-                          const isAntarctica = geographyName.toLowerCase().includes("antarctica")
-
-                          return (
-                            <Geography
-                              key={geo.rsmKey}
-                              geography={geo}
-                              fill="url(#techMapLand)"
-                              stroke="#67e8f9"
-                              strokeOpacity={0.22}
-                              strokeWidth={0.45}
-                              onClick={isAntarctica ? () => setShowEasterEgg(true) : undefined}
-                              style={{
-                                default: { outline: "none", cursor: isAntarctica ? "pointer" : "default" },
-                                hover: { fill: "#0891b2", outline: "none", cursor: isAntarctica ? "pointer" : "default" },
-                                pressed: { outline: "none" },
-                              }}
-                            />
-                          )
-                        })
-                      }
-                    </Geographies>
-
-                    {mapSteps.slice(0, -1).map((step, index) => (
-                      <Line
-                        key={`line-${index}`}
-                        from={step.coordinates}
-                        to={mapSteps[index + 1].coordinates}
-                        stroke="url(#techRoute)"
-                        strokeWidth={2}
-                        strokeLinecap="round"
-                        strokeDasharray="5,4"
-                        filter="url(#mapGlow)"
-                      />
-                    ))}
-
-                    {mapSteps.map((step, index) => (
-                      <Marker key={step.id} coordinates={step.coordinates}>
-                        <g onClick={() => setSelectedStep(step.id)} style={{ cursor: "pointer" }}>
-                          <motion.circle
-                            r={14}
-                            fill="transparent"
-                            stroke={selectedStep === step.id ? "#34D399" : "#22D3EE"}
-                            strokeWidth={2}
-                            animate={{ r: [9, 18, 9], opacity: [0.9, 0, 0.9] }}
-                            transition={{ duration: 2.2, repeat: Infinity, delay: index * 0.25 }}
-                          />
-                          <motion.circle
-                            r={8}
-                            fill={selectedStep === step.id ? "#10B981" : "#0EA5E9"}
-                            stroke="#E0F2FE"
-                            strokeWidth={2}
-                            filter="url(#mapGlow)"
-                            whileHover={{ scale: 1.25 }}
-                          />
-                          <text textAnchor="middle" y={4} style={{ fontSize: 10, fontWeight: 800, fill: "#fff", pointerEvents: "none" }}>
-                            {step.id}
-                          </text>
-                        </g>
-                        <g transform={`translate(0, ${step.labelPosition === "top" ? -24 : 24})`}>
-                          <rect x={-34} y={-10} width={68} height={20} rx={5} fill="rgba(2, 6, 23, 0.78)" stroke="rgba(34, 211, 238, 0.45)" />
-                          <text textAnchor="middle" y={4} style={{ fontSize: 9, fontWeight: 600, fill: "#BAE6FD" }}>
-                            {step.city}
-                          </text>
-                        </g>
-                      </Marker>
-                    ))}
-                    </ComposableMap>
-                  </div>
+                <div className="relative h-[460px] sm:h-[560px]">
+                  <SupplyGlobe
+                    steps={mapSteps}
+                    selected={focusedStep}
+                    onSelect={focusStep}
+                    onAntarctica={() => setShowEasterEgg(true)}
+                  />
                 </div>
 
                 <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-full border border-cyan-300/20 bg-slate-950/70 px-3 py-2 text-xs text-cyan-100 backdrop-blur">
                   <Radar className="h-4 w-4 text-cyan-300" />
-                  {language === "fr" ? "Carte réseau supply chain" : "Supply-chain network map"}
+                  {language === "fr" ? "Glisser pour tourner · molette pour zoomer" : "Drag to spin · scroll to zoom"}
                 </div>
 
                 <div className="absolute bottom-4 right-4 hidden max-w-[48%] flex-wrap justify-end gap-2 text-xs md:flex">
@@ -433,7 +343,7 @@ export default function SupplyBrainPage() {
                     <button
                       key={step.id}
                       type="button"
-                      onClick={() => setSelectedStep(step.id)}
+                      onClick={() => focusStep(step.id)}
                       className={`rounded border px-2 py-1 backdrop-blur transition ${
                         selectedStep === step.id
                           ? "border-emerald-300/60 bg-emerald-400/15 text-emerald-200"
@@ -749,10 +659,10 @@ export default function SupplyBrainPage() {
 
               <h3 className="mb-2 text-lg font-bold text-foreground">Easter egg - Supply Brain</h3>
               <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
-                <p><strong>{language === "fr" ? "Stack/imports :" : "Stack/imports:"}</strong> {language === "fr" ? "la carte utilise `react-simple-maps` avec `ComposableMap`, `Geographies`, `Geography`, `Marker`, `Line`, plus Framer Motion et `next/image`." : "the map uses `react-simple-maps` with `ComposableMap`, `Geographies`, `Geography`, `Marker`, `Line`, plus Framer Motion and `next/image`."}</p>
+                <p><strong>{language === "fr" ? "Stack/imports :" : "Stack/imports:"}</strong> {language === "fr" ? "le globe est en Three.js via `@react-three/fiber` et `@react-three/drei` (`OrbitControls`, `Html`, `Stars`), chargé avec `next/dynamic` sans SSR." : "the globe is built with Three.js through `@react-three/fiber` and `@react-three/drei` (`OrbitControls`, `Html`, `Stars`), loaded with `next/dynamic` without SSR."}</p>
                 <p><strong>{language === "fr" ? "États clés :" : "Key states:"}</strong> {language === "fr" ? "`started` lance la carte, `selectedStep` ouvre la bonne étape, et `showEasterEgg` contrôle cet encadré." : "`started` launches the map, `selectedStep` opens the right step, and `showEasterEgg` controls this panel."}</p>
-                <p><strong>{language === "fr" ? "Interaction :" : "Interaction:"}</strong> {language === "fr" ? "les villes viennent de `mapSteps`; chaque marker appelle `setSelectedStep(step.id)` et les routes sont tracées depuis `mapSteps.slice(0, -1)`." : "cities come from `mapSteps`; each marker calls `setSelectedStep(step.id)` and routes are drawn from `mapSteps.slice(0, -1)`."}</p>
-                <p><strong>{language === "fr" ? "Astuce :" : "Main trick:"}</strong> {language === "fr" ? "l'easter egg est branché sur la vraie géographie Antarctica via `geo.properties.name`, donc il garde le hover natif des pays." : "the easter egg is attached to the real Antarctica geography through `geo.properties.name`, so it keeps the native country hover behavior."}</p>
+                <p><strong>{language === "fr" ? "Interaction :" : "Interaction:"}</strong> {language === "fr" ? "les villes de `mapSteps` sont projetées en 3D (lat/lon → vecteur); cliquer un marqueur appelle `setSelectedStep` et la caméra vole vers la ville. Les routes sont des courbes de Bézier avec une impulsion lumineuse." : "`mapSteps` cities are projected in 3D (lat/lon → vector); clicking a marker calls `setSelectedStep` and the camera flies to the city. Routes are Bézier curves with a travelling light pulse."}</p>
+                <p><strong>{language === "fr" ? "Astuce :" : "Main trick:"}</strong> {language === "fr" ? "les 4 000 points de terre sont précalculés depuis la carte du monde et dessinés en un seul `InstancedMesh`; cliquer sous -62° de latitude (l'Antarctique) ouvre cet encadré." : "the 4,000 land dots are precomputed from the world map and drawn as a single `InstancedMesh`; clicking below -62° latitude (Antarctica) opens this panel."}</p>
               </div>
             </motion.div>
           </motion.div>
@@ -763,4 +673,3 @@ export default function SupplyBrainPage() {
     </div>
   )
 }
-const geoUrl = assetPath("/data/countries-110m.json")
