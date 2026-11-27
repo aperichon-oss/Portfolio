@@ -43,6 +43,10 @@ pnpm run lint
 
 `pnpm run build` genere un site statique dans `out/`, compatible avec GitHub Pages.
 
+`pnpm run lint` lance ESLint (config Next.js). Le build echoue s'il y a des erreurs TypeScript.
+
+En CI, chaque branche est lintee et buildee ; seule `main` est deployee sur GitHub Pages.
+
 ## Variables d'environnement
 
 Copier `.env.example` vers `.env.local`, puis renseigner les valeurs utiles :

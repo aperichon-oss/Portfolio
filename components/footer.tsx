@@ -20,14 +20,14 @@ export function Footer() {
               <div className="w-12 h-12 rounded-full overflow-hidden border-3 border-primary/30">
                 <Image
                   src={assetPath("/images/profile.webp")}
-                  alt="Aurelie Perichon"
+                  alt="Aurélie Perichon"
                   width={128}
                   height={128}
                   className="w-full h-full object-cover"
                   priority
                 />
               </div>
-              <span className="font-semibold">Aurelie Perichon</span>
+              <span className="font-semibold">Aurélie Perichon</span>
             </div>
             <p className="text-muted-foreground text-sm">
               {t("footer.description")}
@@ -83,7 +83,7 @@ export function Footer() {
         </div>
 
         <div className="mt-8 pt-8 border-t border-border text-center text-sm text-muted-foreground">
-          <p>&copy; {new Date().getFullYear()} Aurelie Perichon. {t("footer.rights")}</p>
+          <p>&copy; {new Date().getFullYear()} Aurélie Perichon. {t("footer.rights")}</p>
         </div>
       </div>
     </footer>

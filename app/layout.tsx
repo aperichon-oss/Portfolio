@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from 'next/font/google'
 import { LanguageProvider } from '@/lib/language-context'
 import { PortfolioChatbot } from '@/components/portfolio-chatbot'
 import { PortfolioAnalytics } from '@/components/portfolio-analytics'
+import { pageMetadata, siteDescription, siteName } from '@/lib/site'
 import './globals.css'
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || ''
@@ -19,10 +20,14 @@ const jetbrainsMono = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'Aurelie Perichon | Portfolio',
-  description: 'Etudiante en MSc AI Applied to Business - Passionnee par l\'analyse de donnees au service de la strategie et de l\'innovation',
-  keywords: ['data science', 'AI', 'machine learning', 'portfolio', 'python', 'web development'],
-  authors: [{ name: 'Aurelie Perichon' }],
+  ...pageMetadata({ description: siteDescription, path: "/" }),
+  title: {
+    default: "Aurélie Perichon | Portfolio IA & Data",
+    template: "%s | Aurélie Perichon",
+  },
+  applicationName: siteName,
+  keywords: ["Aurélie Perichon", "portfolio", "IA", "data", "agents IA", "RAG", "SEO", "GEO", "automatisation", "MSc AI Applied to Business"],
+  authors: [{ name: "Aurélie Perichon" }],
   icons: {
     icon: faviconPath,
     shortcut: faviconPath,

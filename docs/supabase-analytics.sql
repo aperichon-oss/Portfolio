@@ -88,6 +88,33 @@ $$;
 revoke all on function public.get_portfolio_analytics(text, integer) from public;
 grant execute on function public.get_portfolio_analytics(text, integer) to anon, authenticated;
 
+-- Automatic cleanup (keeps the free tier small).
+-- Every Monday at 03:00 UTC: delete events older than 90 days, then keep at most
+-- the 20 000 most recent rows. Change the numbers below if needed.
+create extension if not exists pg_cron;
+
+create or replace function public.purge_portfolio_analytics()
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  delete from public.portfolio_analytics
+  where created_at < now() - interval '90 days';
+
+  delete from public.portfolio_analytics
+  where id in (
+    select id from public.portfolio_analytics
+    order by created_at desc
+    offset 20000
+  );
+$$;
+
+revoke all on function public.purge_portfolio_analytics() from public, anon, authenticated;
+
+select cron.unschedule(jobid) from cron.job where jobname = 'purge-portfolio-analytics';
+select cron.schedule('purge-portfolio-analytics', '0 3 * * 1', 'select public.purge_portfolio_analytics()');
+
 -- Then set (or change) the dashboard password by running, with your own value:
 --
 -- insert into public.portfolio_analytics_config (dashboard_password_sha256)

@@ -68,7 +68,7 @@ export function Header() {
             <motion.div className="w-12 h-12 rounded-full overflow-hidden border-3 border-primary/30">
               <Image
                 src={assetPath("/images/profile.webp")}
-                alt="Aurelie Perichon"
+                alt="Aurélie Perichon"
                 width={128}
                 height={128}
                 className="w-full h-full object-cover"
@@ -76,7 +76,7 @@ export function Header() {
               />
 
             </motion.div>
-            <span className="font-semibold text-foreground hidden sm:block">Aurelie Perichon</span>
+            <span className="font-semibold text-foreground hidden sm:block">Aurélie Perichon</span>
           </Link>
 
           {/* Desktop Navigation */}
@@ -156,7 +156,7 @@ export function Header() {
               <svg 
                 className={`w-5 h-4 rounded-sm ${language === "fr" ? "opacity-100 ring-2 ring-primary ring-offset-1" : "opacity-50"}`} 
                 viewBox="0 0 30 20"
-                aria-label="Francais"
+                aria-label="Français"
               >
                 <rect width="10" height="20" fill="#002395"/>
                 <rect x="10" width="10" height="20" fill="#FFFFFF"/>

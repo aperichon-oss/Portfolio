@@ -1,0 +1,369 @@
+"use client"
+
+import { motion, type Variants } from "framer-motion"
+import Image from "next/image"
+import { Header } from "@/components/header"
+import { Footer } from "@/components/footer"
+import { Badge } from "@/components/ui/badge"
+import { Card } from "@/components/ui/card"
+import { AnimatedBackground } from "@/components/animated-background"
+import { useLanguage } from "@/lib/language-context"
+import { assetPath } from "@/lib/asset-path"
+import {
+  Mail,
+  Linkedin,
+  Github,
+  GraduationCap,
+  Briefcase,
+  Code2,
+  Award,
+  Languages,
+  ExternalLink,
+} from "lucide-react"
+
+const containerVariants: Variants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+}
+
+const itemVariants: Variants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.5,
+      ease: "easeOut",
+    },
+  },
+}
+
+export default function AboutPage() {
+  const { t, language } = useLanguage()
+
+  const skillGroups = [
+    {
+      title: language === "fr" ? "IA & data" : "AI & data",
+      category: "code",
+      items: [
+        "Python",
+        "SQL",
+        "Machine Learning",
+        "Data visualization",
+        language === "fr" ? "IA agentique" : "Agentic AI",
+        "SEO/GEO",
+      ],
+    },
+    {
+      title: language === "fr" ? "Automatisation & agents" : "Automation & agents",
+      category: "code",
+      items: [language === "fr" ? "Automatisation" : "Automation", "Dust", "Make"],
+    },
+    {
+      title: language === "fr" ? "Outils & plateformes" : "Tools & platforms",
+      category: "tool",
+      items: ["Dataiku", "Tableau", "Power BI", "Cursor", "Google Sheets", "Shopify", "Brevo"],
+    },
+  ]
+
+  const education = [
+    {
+      degree: "MSc AI Applied to Business",
+      school: "Eugenia School",
+      period: "2025-2027",
+      current: true,
+    },
+    {
+      degree: "Bachelor Marketing Digital, IA et Data",
+      school: "INSEEC",
+      period: "2024-2025",
+      current: false,
+    },
+    {
+      degree: language === "fr" ? "BTS Management Commercial Opérationnel" : "BTS Commercial Operations Management",
+      school: "CFA AFIPE | Vente & Commerce",
+      period: "2022-2024",
+      current: false,
+    },
+  ]
+
+  const experience = [
+    {
+      role: "Business Developer Digital & IT Products",
+      company: "Air Liquide",
+      period: language === "fr" ? "Depuis sept. 2025 - Alternance" : "Since Sep. 2025 - Apprenticeship",
+      description: language === "fr" ? "Développement de solutions autour de l'IA et de la data pour aider les équipes Digital & IT dans leur travail." : "Development of AI and data solutions to support Digital & IT teams in their work.",
+    },
+    {
+      role: language === "fr" ? "Chargée de marketing digital" : "Digital Marketing Specialist",
+      company: "Olover",
+      period: language === "fr" ? "Oct. 2024 - août 2025 - Alternance" : "Oct. 2024 - Aug. 2025 - Apprenticeship",
+      description: language === "fr" ? "Création Shopify, newsletters Brevo, CRM, réseaux sociaux, suivi KPI et accompagnement de la refonte du site." : "Shopify website creation, Brevo newsletters, CRM, social media, KPI tracking and support during the website redesign.",
+    },
+    {
+      role: language === "fr" ? "Apprentie manager" : "Manager Apprentice",
+      company: "Carrefour City",
+      period: language === "fr" ? "Oct. 2022 - août 2024 - Alternance" : "Oct. 2022 - Aug. 2024 - Apprenticeship",
+      description: language === "fr" ? "Management opérationnel, relation client, approvisionnement et gestion des flux en environnement retail." : "Operational management, customer relations, supply management and flow management in a retail environment.",
+    },
+  ]
+
+  const certifications = [
+    {
+      name: "Dataiku Core Designer",
+      issuer: "Dataiku",
+      period: language === "fr" ? "Délivrée en janv. 2026" : "Issued Jan. 2026",
+      url: "https://verify.skilljar.com/c/kk5vgimt4vd6",
+    },
+    {
+      name: "No Code - TechAway niv1 (FR)",
+      issuer: "DataScientest.com",
+      period: language === "fr" ? "Certification No Code" : "No-code certification",
+      url: "https://files.datascientest.com/certification/baebf2f4-beab-4803-9d18-4f83250505f8.pdf",
+    },
+  ]
+
+  return (
+    <div className="min-h-screen bg-background">
+      <AnimatedBackground />
+      <Header />
+
+      {/* Hero Section */}
+      <section className="relative px-4 pb-12 pt-24">
+        <div className="mx-auto max-w-6xl">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-12 text-center"
+          >
+            <div className="mx-auto mb-6 h-32 w-32 overflow-hidden rounded-full border-4 border-primary/30 shadow-lg shadow-primary/20">
+              <Image
+                src={assetPath("/images/profile.webp")}
+                alt="Aurélie Perichon"
+                width={128}
+                height={128}
+                className="h-full w-full object-cover"
+                priority
+              />
+            </div>
+            <Badge className="mb-4 border-primary/30 bg-primary/20 text-primary">
+              {t("about.badge")}
+            </Badge>
+            <h1 className="mb-4 text-4xl font-bold text-foreground sm:text-5xl">
+              {t("about.title")}
+            </h1>
+            <p className="mx-auto max-w-2xl text-muted-foreground">
+              {t("about.subtitle")}
+            </p>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Main Content */}
+      <section className="relative px-4 pb-20">
+        <div className="mx-auto max-w-6xl">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+            {/* Left Column - Profile */}
+            <motion.div
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
+              className="order-2 flex flex-col gap-6 lg:order-1 lg:col-span-1"
+            >
+              {/* Contact */}
+              <motion.div variants={itemVariants} className="order-3">
+                <Card className="border-border bg-card p-6">
+                  <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+                    <Mail className="h-5 w-5 text-primary" />
+                    {t("about.contact")}
+                  </h3>
+                  <div className="space-y-3">
+                    <a
+                      href="mailto:aurelieperichon@gmail.com"
+                      className="flex items-center gap-3 text-sm text-muted-foreground transition-colors hover:text-primary"
+                    >
+                      <Mail className="h-4 w-4" />
+                      aurelieperichon@gmail.com
+                    </a>
+                    <a
+                      href="https://www.linkedin.com/in/aurélie-perichon-4451122b9/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 text-sm text-muted-foreground transition-colors hover:text-primary"
+                    >
+                      <Linkedin className="h-4 w-4" />
+                      LinkedIn
+                    </a>
+                    <a
+                      href="https://github.com/aperichon-oss"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 text-sm text-muted-foreground transition-colors hover:text-primary"
+                    >
+                      <Github className="h-4 w-4" />
+                      GitHub
+                    </a>
+                  </div>
+                </Card>
+              </motion.div>
+
+              {/* Languages */}
+              <motion.div variants={itemVariants} className="order-1">
+                <Card className="border-border bg-card p-6">
+                  <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+                    <Languages className="h-5 w-5 text-primary" />
+                    {t("about.languages")}
+                  </h3>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-foreground">{t("about.french")}</span>
+                      <Badge variant="secondary">{t("about.native")}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-foreground">{t("about.english")}</span>
+                      <Badge variant="outline">B2</Badge>
+                    </div>
+                  </div>
+                </Card>
+              </motion.div>
+
+              {/* Certifications */}
+              <motion.div variants={itemVariants} className="order-2">
+                <Card className="border-border bg-card p-6">
+                  <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+                    <Award className="h-5 w-5 text-primary" />
+                    {language === "fr" ? "Certifications" : "Certifications"}
+                  </h3>
+                  <div className="space-y-3">
+                    {certifications.map((cert) => (
+                      <a
+                        key={cert.name}
+                        href={cert.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group block rounded-lg border border-border/70 bg-background/40 p-4 transition-colors hover:border-primary/50 hover:bg-primary/10"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <h4 className="font-medium text-foreground">{cert.name}</h4>
+                            <p className="text-sm text-primary">{cert.issuer}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{cert.period}</p>
+                          </div>
+                          <ExternalLink className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+                        </div>
+                      </a>
+                    ))}
+                  </div>
+                </Card>
+              </motion.div>
+
+            </motion.div>
+
+            {/* Right Column - Details */}
+            <motion.div
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
+              className="order-1 space-y-6 lg:order-2 lg:col-span-2"
+            >
+              {/* Skills */}
+              <motion.div variants={itemVariants}>
+                <Card className="border-border bg-card p-6">
+                  <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+                    <Code2 className="h-5 w-5 text-primary" />
+                    {t("about.skills")}
+                  </h3>
+                  <div className="space-y-5">
+                    {skillGroups.map((group) => (
+                      <div key={group.title}>
+                        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          {group.title}
+                        </h4>
+                        <div className="flex flex-wrap gap-2">
+                          {group.items.map((skill) => (
+                            <Badge
+                              key={skill}
+                              className={
+                                group.category === "code"
+                                  ? "border-primary/30 bg-primary/20 text-primary"
+                                  : "border-accent/30 bg-accent/20 text-accent"
+                              }
+                            >
+                              {skill}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              </motion.div>
+
+              {/* Experience */}
+              <motion.div variants={itemVariants}>
+                <Card className="border-border bg-card p-6">
+                  <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+                    <Briefcase className="h-5 w-5 text-primary" />
+                    {t("about.experience")}
+                  </h3>
+                  <div className="space-y-4">
+                    {experience.map((exp, index) => (
+                      <div
+                        key={exp.role}
+                        className={`relative pl-4 ${index !== experience.length - 1 ? "border-l-2 border-border pb-4" : ""}`}
+                      >
+                        <div className="absolute -left-[5px] top-0 h-2 w-2 rounded-full bg-accent" />
+                        <h4 className="font-medium text-foreground">{exp.role}</h4>
+                        <p className="text-sm text-primary">{exp.company}</p>
+                        <p className="mb-1 text-xs text-muted-foreground">{exp.period}</p>
+                        <p className="text-sm text-muted-foreground">{exp.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              </motion.div>
+
+              {/* Education */}
+              <motion.div variants={itemVariants}>
+                <Card className="border-border bg-card p-6">
+                  <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+                    <GraduationCap className="h-5 w-5 text-primary" />
+                    {t("about.education")}
+                  </h3>
+                  <div className="space-y-4">
+                    {education.map((edu, index) => (
+                      <div
+                        key={edu.degree}
+                        className={`relative pl-4 ${index !== education.length - 1 ? "border-l-2 border-border pb-4" : ""}`}
+                      >
+                        <div className="absolute -left-[5px] top-0 h-2 w-2 rounded-full bg-primary" />
+                        <div className="mb-1 flex flex-wrap items-center gap-2">
+                          <h4 className="font-medium text-foreground">{edu.degree}</h4>
+                          {edu.current && (
+                            <Badge className="border-primary/30 bg-primary/20 text-primary">
+                              {t("about.current")}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground">{edu.school}</p>
+                        <p className="text-xs text-muted-foreground">{edu.period}</p>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              </motion.div>
+
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      <Footer />
+    </div>
+  )
+}
