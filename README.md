@@ -100,9 +100,12 @@ Depuis cette page, il est possible de :
 1. Creer un projet Supabase.
 2. Ouvrir le SQL Editor.
 3. Executer le contenu de `docs/supabase-analytics.sql`.
-4. Renseigner les variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` et `NEXT_PUBLIC_SUPABASE_ANALYTICS_TABLE`.
+4. Definir le mot de passe du dashboard (voir la requete commentee a la fin de `docs/supabase-analytics.sql`).
+5. Renseigner les variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` et `NEXT_PUBLIC_SUPABASE_ANALYTICS_TABLE`.
 
-La cle `anon` Supabase est publique par conception. Les droits sont controles par les policies RLS definies dans `docs/supabase-analytics.sql`.
+La cle `anon` Supabase est publique par conception. Avec elle, on peut seulement **ajouter** des evenements : la table n'est pas lisible publiquement. Le dashboard `/analytics` lit les donnees via la fonction `get_portfolio_analytics`, qui exige le mot de passe (seul son hash SHA-256 est stocke en base).
+
+Si Supabase est configure mais injoignable (projet en pause ou supprime), le dashboard l'indique et les visites ne sont pas enregistrees.
 
 ## Deploiement GitHub Pages
 

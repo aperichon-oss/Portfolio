@@ -601,7 +601,7 @@ export default function SynapsePage() {
                       }}
                     >
                       <img 
-                        src={assetPath("/images/synapse/book-cover.jpg")} 
+                        src={assetPath("/images/synapse/book-cover.webp")} 
                         alt="Synapse Book Cover"
                         className="w-full h-full object-cover"
                       />
@@ -659,7 +659,7 @@ export default function SynapsePage() {
                     className="w-72 h-[400px] rounded-r-lg rounded-l-sm relative overflow-hidden"
                   >
                     <img 
-                      src={assetPath("/images/synapse/book-cover.jpg")} 
+                      src={assetPath("/images/synapse/book-cover.webp")} 
                       alt="Synapse Book Cover"
                       className="w-full h-full object-cover"
                     />
@@ -703,7 +703,7 @@ export default function SynapsePage() {
                     className="relative aspect-[7/4.5] w-[min(92vw,700px)]"
                   >
                     <img 
-                      src={assetPath("/images/synapse/book-pages.jpg")} 
+                      src={assetPath("/images/synapse/book-pages.webp")} 
                       alt="Synapse Book Pages"
                       className="w-full h-full object-contain"
                     />
@@ -737,7 +737,7 @@ export default function SynapsePage() {
                   {/* Book pages background */}
                   <div className="relative aspect-[7/4.5] w-[min(98vw,960px,calc((100vh-11rem)*1.55))]">
                     <img 
-                      src={assetPath("/images/synapse/book-pages.jpg")} 
+                      src={assetPath("/images/synapse/book-pages.webp")} 
                       alt="Synapse Book Pages"
                       className="absolute inset-0 w-full h-full object-contain"
                     />
@@ -864,7 +864,7 @@ export default function SynapsePage() {
               onClick={(event) => event.stopPropagation()}
             >
                 <img
-                  src={assetPath("/images/easter-eggs/personnage-easteregg.png")}
+                  src={assetPath("/images/easter-eggs/personnage-easteregg.webp")}
                   alt=""
                   aria-hidden="true"
                   className="pointer-events-none absolute bottom-full right-3 z-10 w-36 translate-y-[15px]"
@@ -875,7 +875,7 @@ export default function SynapsePage() {
                 <p><strong>{language === "fr" ? "Stack/imports :" : "Stack/imports:"}</strong> {language === "fr" ? "la page combine Canvas API, Framer Motion, lucide-react, `Button`, `Badge` et les hooks `useRef`, `useEffect`, `useState`." : "the page combines Canvas API, Framer Motion, lucide-react, `Button`, `Badge` and the `useRef`, `useEffect`, `useState` hooks."}</p>
                 <p><strong>{language === "fr" ? "Etats cles :" : "Key states:"}</strong> {language === "fr" ? "`bookState`, `currentPage`, `turningPage` et `turnDirection` controlent le livre; `neuronsRef` et `impulsesRef` animent le fond." : "`bookState`, `currentPage`, `turningPage` and `turnDirection` control the book; `neuronsRef` and `impulsesRef` animate the background."}</p>
                 <p><strong>{language === "fr" ? "Interaction :" : "Interaction:"}</strong> {language === "fr" ? "`openBook()` enchaine `rotating {'->'} opening {'->'} open`, puis le contenu est rendu depuis le tableau `bookPages`." : "`openBook()` chains `rotating {'->'} opening {'->'} open`, then content is rendered from the `bookPages` array."}</p>
-                <p><strong>{language === "fr" ? "Astuce :" : "Main trick:"}</strong> {language === "fr" ? "sur desktop, les pages sont des overlays `absolute` en pourcentages sur `book-pages.jpg`; sur mobile, le contenu bascule en carte lisible." : "on desktop, pages are `absolute` percentage-based overlays on `book-pages.jpg`; on mobile, the content switches to a readable card layout."}</p>
+                <p><strong>{language === "fr" ? "Astuce :" : "Main trick:"}</strong> {language === "fr" ? "sur desktop, les pages sont des overlays `absolute` en pourcentages sur `book-pages.webp`; sur mobile, le contenu bascule en carte lisible." : "on desktop, pages are `absolute` percentage-based overlays on `book-pages.webp`; on mobile, the content switches to a readable card layout."}</p>
               </div>
             </motion.div>
           </motion.div>

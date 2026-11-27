@@ -43,7 +43,7 @@ export default function HomePage() {
       icon: <BarChart3 className="w-10 h-10 text-blue-500" />,
       href: "/supply-brain",
       glowClass: "glow-synapse",
-      characterImage: "/images/project-characters/personnage-supply-brain.png",
+      characterImage: "/images/project-characters/personnage-supply-brain.webp",
       characterAlt: "Personnage Supply Brain",
     },
     {
@@ -52,7 +52,7 @@ export default function HomePage() {
       icon: <Brain className="w-10 h-10 text-synapse-violet" />,
       href: "/synapse",
       glowClass: "glow-synapse",
-      characterImage: "/images/project-characters/personnage-synapse.png",
+      characterImage: "/images/project-characters/personnage-synapse.webp",
       characterAlt: "Personnage Synapse",
     },
     {
@@ -61,7 +61,7 @@ export default function HomePage() {
       icon: <GraduationCap className="w-10 h-10 text-[#8B2346]" />,
       href: "/eugenia-school",
       glowClass: "glow-mario",
-      characterImage: "/images/project-characters/personnage-eugenia-school.png",
+      characterImage: "/images/project-characters/personnage-eugenia-school.webp",
       characterAlt: "Personnage Eugenia School",
     },
     {
@@ -70,16 +70,16 @@ export default function HomePage() {
       icon: <Image src={assetPath("/images/zigzag-logo.webp")} alt="ZigZag" width={32} height={32} className="w-10 h-10 object-contain rounded-full" />,
       href: "/zigzag",
       glowClass: "glow-zigzag",
-      characterImage: "/images/project-characters/personnage-zigzag.png",
+      characterImage: "/images/project-characters/personnage-zigzag.webp",
       characterAlt: "Personnage ZigZag",
     },
     {
       title: t("project.marioKart.title"),
       tagline: t("project.marioKart.tagline"),
-      icon: <Image src={assetPath("/images/mario-icon.png")} alt="Mario" width={32} height={32} className="w-10 h-10 object-contain" />,
+      icon: <Image src={assetPath("/images/mario-icon.webp")} alt="Mario" width={32} height={32} className="w-10 h-10 object-contain" />,
       href: "/mario-kart",
       glowClass: "glow-mario",
-      characterImage: "/images/project-characters/personnage-mario-kart.png",
+      characterImage: "/images/project-characters/personnage-mario-kart.webp",
       characterAlt: "Personnage Mario Kart",
       characterClassName: "h-24 w-40 sm:h-28 sm:w-48",
     },
@@ -128,7 +128,7 @@ export default function HomePage() {
               >
                 <span className="pointer-events-none absolute bottom-[calc(100%-5rem)] left-0 z-20 min-[480px]:max-sm:bottom-[calc(100%-5rem)] sm:bottom-[calc(100%-8rem)]">
                     <img
-                    src={assetPath("/images/home/personnage-interrogatif.png")}
+                    src={assetPath("/images/home/personnage-interrogatif.webp")}
                       alt=""
                       aria-hidden="true"
                       className="block w-40 max-w-none -translate-x-[46%] max-[380px]:w-36 max-[380px]:-translate-x-[40%] sm:w-64 sm:-translate-x-[49%]"

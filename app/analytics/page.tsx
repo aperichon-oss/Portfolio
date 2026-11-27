@@ -19,6 +19,7 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { useLanguage } from "@/lib/language-context"
 import {
+  AnalyticsLoadError,
   buildAnalyticsSummary,
   hasRemoteAnalyticsStore,
   loadPortfolioAnalyticsEvents,
@@ -53,11 +54,17 @@ const dashboardText = {
     question: "Question",
     noData: "Aucune donnee pour le moment. Navigue sur le portfolio pour generer les premieres visites.",
     noQuestions: "Aucune question chatbot pour le moment.",
-    accessError: "Acces analytics indisponible. Verifie les variables Supabase ou la table analytics.",
-    githubPages: "Note GitHub Pages",
-    githubPagesText: "Sur GitHub Pages, les donnees reelles passent par Supabase. Sans variables Supabase, le dashboard utilise seulement les visites stockees dans ce navigateur.",
-    localMode: "Mode localStorage",
-    remoteMode: "Mode Supabase",
+    accessError: "Lecture impossible. Vérifie que docs/supabase-analytics.sql a bien été exécuté.",
+    unreachable: "Supabase est injoignable : le projet a peut-être été mis en pause ou supprimé. Les visites ne sont pas enregistrées tant que ce n'est pas réglé.",
+    unauthorized: "Clé d'accès incorrecte.",
+    passwordLabel: "Clé d'accès au dashboard",
+    passwordPlaceholder: "Mot de passe défini dans Supabase",
+    unlock: "Déverrouiller",
+    lock: "Verrouiller",
+    localMode: "Mode local (ce navigateur uniquement)",
+    remoteMode: "Supabase connecté",
+    remoteDown: "Supabase injoignable",
+    remoteLocked: "Supabase · verrouillé",
     path: "Page",
     language: "Langue",
     date: "Date",
@@ -89,11 +96,17 @@ const dashboardText = {
     question: "Question",
     noData: "No data yet. Browse the portfolio to generate the first visits.",
     noQuestions: "No chatbot questions yet.",
-    accessError: "Analytics access unavailable. Check the Supabase variables or analytics table.",
-    githubPages: "GitHub Pages note",
-    githubPagesText: "On GitHub Pages, real data is stored in Supabase. Without Supabase variables, the dashboard only uses visits stored in this browser.",
-    localMode: "localStorage mode",
-    remoteMode: "Supabase mode",
+    accessError: "Could not read analytics. Make sure docs/supabase-analytics.sql has been run.",
+    unreachable: "Supabase is unreachable: the project may have been paused or deleted. Visits are not being recorded until this is fixed.",
+    unauthorized: "Wrong access key.",
+    passwordLabel: "Dashboard access key",
+    passwordPlaceholder: "Password set in Supabase",
+    unlock: "Unlock",
+    lock: "Lock",
+    localMode: "Local mode (this browser only)",
+    remoteMode: "Supabase connected",
+    remoteDown: "Supabase unreachable",
+    remoteLocked: "Supabase · locked",
     path: "Page",
     language: "Language",
     date: "Date",
@@ -133,6 +146,8 @@ function toCsv(events: PortfolioAnalyticsEvent[]) {
     .map((row) => row.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(","))
     .join("\n")
 }
+
+const passwordStorageKey = "portfolio-analytics-dashboard-key"
 
 const chartColors = ["#A855F7", "#06B6D4", "#EC4899", "#22C55E", "#F59E0B", "#EF4444", "#84CC16"]
 
@@ -224,29 +239,66 @@ export default function AnalyticsPage() {
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(true)
   const [period, setPeriod] = useState("7")
-  const storeMode = useMemo(() => hasRemoteAnalyticsStore() ? text.remoteMode : text.localMode, [text.localMode, text.remoteMode])
+  const isRemote = hasRemoteAnalyticsStore()
+  const [status, setStatus] = useState<"ok" | "locked" | "down" | "error">(isRemote ? "locked" : "ok")
+  const [password, setPassword] = useState("")
+  const [passwordInput, setPasswordInput] = useState("")
+  const storeMode = !isRemote
+    ? text.localMode
+    : status === "ok"
+      ? text.remoteMode
+      : status === "down"
+        ? text.remoteDown
+        : text.remoteLocked
 
-  const loadAnalytics = async () => {
+  const loadAnalytics = async (key = password) => {
     setLoading(true)
     setError("")
 
     try {
-      const loadedEvents = await loadPortfolioAnalyticsEvents()
+      const loadedEvents = await loadPortfolioAnalyticsEvents(key)
       setSummary(buildAnalyticsSummary(loadedEvents))
       setEvents(loadedEvents)
-    } catch {
-      setError(text.accessError)
+      setStatus("ok")
+      if (key) {
+        setPassword(key)
+        try { sessionStorage.setItem(passwordStorageKey, key) } catch {}
+      }
+    } catch (err) {
+      const kind = err instanceof AnalyticsLoadError ? err.kind : "misconfigured"
       setSummary(null)
       setEvents([])
+      if (kind === "unauthorized") {
+        setStatus("locked")
+        setPassword("")
+        try { sessionStorage.removeItem(passwordStorageKey) } catch {}
+        if (key) setError(text.unauthorized)
+      } else if (kind === "unreachable") {
+        setStatus("down")
+        setError(text.unreachable)
+      } else {
+        setStatus("error")
+        setError(text.accessError)
+      }
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    loadAnalytics()
+    let saved = ""
+    try { saved = sessionStorage.getItem(passwordStorageKey) || "" } catch {}
+    loadAnalytics(saved)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language])
+
+  const lockDashboard = () => {
+    try { sessionStorage.removeItem(passwordStorageKey) } catch {}
+    setPassword("")
+    setSummary(null)
+    setEvents([])
+    setStatus("locked")
+  }
 
   const periodStart = useMemo(() => getPeriodStart(period), [period])
   const periodEvents = useMemo(
@@ -300,7 +352,12 @@ export default function AnalyticsPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={loadAnalytics} disabled={loading}>
+            {isRemote && status === "ok" && (
+              <Button variant="outline" onClick={lockDashboard}>
+                {text.lock}
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => loadAnalytics()} disabled={loading}>
               <RefreshCcw className="h-4 w-4" />
               {text.refresh}
             </Button>
@@ -322,14 +379,35 @@ export default function AnalyticsPage() {
           </div>
         </section>
 
-        <Card className="mb-6 border-amber-400/25 bg-amber-400/10 p-4 text-sm text-amber-100">
-          <strong className="text-amber-200">{text.githubPages}</strong>
-          <p className="mt-1 text-amber-100/80">{text.githubPagesText}</p>
-        </Card>
+        {isRemote && status === "locked" && (
+          <Card className="mb-6 border-border/70 bg-card/80 p-5">
+            <form
+              className="flex flex-col gap-3 sm:flex-row sm:items-end"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (passwordInput) loadAnalytics(passwordInput)
+                setPasswordInput("")
+              }}
+            >
+              <label className="flex flex-1 flex-col gap-2 text-sm text-muted-foreground">
+                {text.passwordLabel}
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={passwordInput}
+                  onChange={(event) => setPasswordInput(event.target.value)}
+                  placeholder={text.passwordPlaceholder}
+                  className="rounded-md border border-border bg-background px-3 py-2 text-foreground outline-none transition focus:border-primary"
+                />
+              </label>
+              <Button type="submit" disabled={loading || !passwordInput}>{text.unlock}</Button>
+            </form>
+          </Card>
+        )}
 
         {error ? (
           <Card className="border-destructive/30 bg-destructive/10 p-6 text-destructive">{error}</Card>
-        ) : (
+        ) : isRemote && status !== "ok" ? null : (
           <div className="grid gap-4 lg:grid-cols-4">
             <Card className="border-border/70 bg-card/80 p-5">
               <p className="text-sm text-muted-foreground">{text.total}</p>

@@ -19,7 +19,7 @@ export function Footer() {
             <div className="flex items-center gap-2">
               <div className="w-12 h-12 rounded-full overflow-hidden border-3 border-primary/30">
                 <Image
-                  src={assetPath("/images/profile.jpg")}
+                  src={assetPath("/images/profile.webp")}
                   alt="Aurelie Perichon"
                   width={128}
                   height={128}

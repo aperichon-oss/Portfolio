@@ -37,6 +37,7 @@ function getSupabaseConfig() {
 
   return {
     endpoint: `${url}/rest/v1/${table}`,
+    rpcBase: `${url}/rest/v1/rpc`,
     anonKey,
   }
 }
@@ -153,17 +154,19 @@ export async function trackPortfolioAnalyticsEvent(event: Omit<PortfolioAnalytic
           metadata: payload.metadata ?? {},
           viewport_width: payload.viewport?.width ?? null,
           viewport_height: payload.viewport?.height ?? null,
-          created_at: payload.createdAt,
+          // created_at is set by the database (default now()).
         }),
         keepalive: true,
       })
 
-      if (response.ok) {
-        return
+      if (!response.ok && process.env.NODE_ENV !== "production") {
+        console.warn("[analytics] Supabase insert failed", response.status)
       }
     } catch {
-      // Local fallback below keeps the current browser's analytics usable.
+      // Remote store unreachable: drop the event. Storing it in the visitor's
+      // own localStorage would be invisible to the site owner anyway.
     }
+    return
   }
 
   storeLocalEvent(payload)
@@ -176,29 +179,49 @@ export async function trackPortfolioPageview(event: Omit<PortfolioAnalyticsEvent
   })
 }
 
-export async function loadPortfolioAnalyticsEvents() {
+export type AnalyticsLoadErrorKind = "unauthorized" | "unreachable" | "misconfigured"
+
+export class AnalyticsLoadError extends Error {
+  constructor(public kind: AnalyticsLoadErrorKind, message?: string) {
+    super(message || kind)
+  }
+}
+
+/**
+ * Remote mode: reads through the password-protected `get_portfolio_analytics`
+ * RPC (the table itself is not readable with the public key).
+ * Local mode (no Supabase config, e.g. local dev): reads this browser's events.
+ */
+export async function loadPortfolioAnalyticsEvents(dashboardPassword?: string) {
   const supabase = getSupabaseConfig()
+  if (!supabase) return readLocalEvents()
 
-  if (supabase) {
-    try {
-      const response = await fetch(`${supabase.endpoint}?select=*&order=created_at.asc&limit=${maxStoredEvents}`, {
-        headers: {
-          apikey: supabase.anonKey,
-          Authorization: `Bearer ${supabase.anonKey}`,
-        },
-        cache: "no-store",
-      })
+  if (!dashboardPassword) throw new AnalyticsLoadError("unauthorized")
 
-      if (response.ok) {
-        const rows = (await response.json()) as Record<string, unknown>[]
-        return rows.map(mapSupabaseEvent)
-      }
-    } catch {
-      // Fall through to local analytics if the remote store is unavailable.
-    }
+  let response: Response
+  try {
+    response = await fetch(`${supabase.rpcBase}/get_portfolio_analytics`, {
+      method: "POST",
+      headers: {
+        apikey: supabase.anonKey,
+        Authorization: `Bearer ${supabase.anonKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_password: dashboardPassword, p_limit: maxStoredEvents }),
+      cache: "no-store",
+    })
+  } catch {
+    throw new AnalyticsLoadError("unreachable")
   }
 
-  return readLocalEvents()
+  if (response.ok) {
+    const rows = (await response.json()) as Record<string, unknown>[]
+    return rows.map(mapSupabaseEvent)
+  }
+
+  const body = await response.text().catch(() => "")
+  if (body.includes("invalid dashboard password")) throw new AnalyticsLoadError("unauthorized")
+  throw new AnalyticsLoadError("misconfigured", `${response.status} ${body.slice(0, 200)}`)
 }
 
 export function hasRemoteAnalyticsStore() {

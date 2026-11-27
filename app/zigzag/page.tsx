@@ -1110,7 +1110,7 @@ export default function ZigZagPage() {
               onClick={(event) => event.stopPropagation()}
             >
                 <img
-                  src={assetPath("/images/easter-eggs/personnage-easteregg.png")}
+                  src={assetPath("/images/easter-eggs/personnage-easteregg.webp")}
                   alt=""
                   aria-hidden="true"
                   className="pointer-events-none absolute bottom-full right-3 z-10 w-36 translate-y-[15px]"

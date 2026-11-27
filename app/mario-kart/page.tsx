@@ -22,8 +22,8 @@ import {
   Keyboard,
   ArrowRight as ArrowRightIcon
 } from "lucide-react"
-import marioTrack from "@/public/images/mario-track.png"
-import marioKartCharacter from "@/public/images/mario-kart-character-cropped.png"
+import marioTrack from "@/public/images/mario-track.webp"
+import marioKartCharacter from "@/public/images/mario-kart-character-cropped.webp"
 
 export default function MarioKartPage() {
   const { t, language } = useLanguage()
@@ -176,7 +176,7 @@ export default function MarioKartPage() {
 
             <div className="flex items-center gap-4 mb-3">
               <Image 
-                src={assetPath("/images/mario-icon.png")} 
+                src={assetPath("/images/mario-icon.webp")} 
                 alt="Mario" 
                 width={40} 
                 height={40}
@@ -390,7 +390,7 @@ export default function MarioKartPage() {
                 >
                   <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-mario-green/20 mb-6">
                     <Image 
-                      src={assetPath("/images/mario-icon.png")} 
+                      src={assetPath("/images/mario-icon.webp")} 
                       alt="Mario" 
                       width={48} 
                       height={48}
@@ -439,7 +439,7 @@ export default function MarioKartPage() {
               onClick={(event) => event.stopPropagation()}
             >
                 <img
-                  src={assetPath("/images/easter-eggs/personnage-easteregg.png")}
+                  src={assetPath("/images/easter-eggs/personnage-easteregg.webp")}
                   alt=""
                   aria-hidden="true"
                   className="pointer-events-none absolute bottom-full right-3 z-10 w-36 translate-y-[15px]"
@@ -523,7 +523,7 @@ function DemoContent({ t, onContinue }: { t: (key: string) => string; onContinue
           src={assetPath("/videos/mario-kart-demo.mp4")} 
           controls 
           className="w-full h-full object-contain"
-          poster={assetPath("/images/mario-icon.png")}
+          poster={assetPath("/images/mario-icon.webp")}
         >
           Your browser does not support the video tag.
         </video>

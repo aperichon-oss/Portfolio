@@ -54,8 +54,8 @@ const mapSteps = [
 ]
 
 const hackathonPhotos = {
-  briefing: assetPath("/images/supply-brain/briefing-problematique.jpg"),
-  finalDemo: assetPath("/images/supply-brain/final-demo.jpg"),
+  briefing: assetPath("/images/supply-brain/briefing-problematique.webp"),
+  finalDemo: assetPath("/images/supply-brain/final-demo.webp"),
 }
 
 export default function SupplyBrainPage() {
@@ -722,7 +722,7 @@ export default function SupplyBrainPage() {
               onClick={(event) => event.stopPropagation()}
             >
                 <img
-                  src={assetPath("/images/easter-eggs/personnage-easteregg.png")}
+                  src={assetPath("/images/easter-eggs/personnage-easteregg.webp")}
                   alt="Easter egg character"
                   aria-hidden="true"
                   className="pointer-events-none absolute bottom-full right-3 z-10 w-36 translate-y-[15px]"

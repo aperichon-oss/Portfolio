@@ -143,7 +143,7 @@ export default function AboutPage() {
           >
             <div className="mx-auto mb-6 h-32 w-32 overflow-hidden rounded-full border-4 border-primary/30 shadow-lg shadow-primary/20">
               <Image
-                src={assetPath("/images/profile.jpg")}
+                src={assetPath("/images/profile.webp")}
                 alt="Aurelie Perichon"
                 width={128}
                 height={128}
