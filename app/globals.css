@@ -154,3 +154,9 @@ html {
 ::-webkit-scrollbar-thumb:hover {
   background: oklch(0.35 0 0);
 }
+
+/* Thin scrollbar for book pages */
+.book-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(146, 64, 14, 0.35) transparent;
+}

@@ -8,6 +8,7 @@ import { Footer } from "@/components/footer"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { useLanguage } from "@/lib/language-context"
+import SynapseBook from "@/components/synapse-book"
 import { assetPath } from "@/lib/asset-path"
 import { 
   Brain,
@@ -75,10 +76,8 @@ export default function SynapsePage() {
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
   const neuronsRef = useRef<Neuron[]>([])
   const impulsesRef = useRef<Impulse[]>([])
-  const [bookState, setBookState] = useState<'closed' | 'rotating' | 'opening' | 'open'>('closed')
+  const [bookState, setBookState] = useState<'closed' | 'open'>('closed')
   const [currentPage, setCurrentPage] = useState(0)
-  const [turningPage, setTurningPage] = useState<number | null>(null)
-  const [turnDirection, setTurnDirection] = useState<'next' | 'prev'>('next')
   const [showEasterEgg, setShowEasterEgg] = useState(false)
 
   const features = [
@@ -309,45 +308,9 @@ export default function SynapsePage() {
     },
   ]
 
-  const openBook = () => {
-    // First rotate to show spine
-    setBookState('rotating')
-    setTimeout(() => {
-      // Then open like a real book
-      setBookState('opening')
-      setTimeout(() => {
-        setBookState('open')
-        setCurrentPage(0)
-      }, 800)
-    }, 800)
-  }
-
   const closeBook = () => {
     setBookState('closed')
     setCurrentPage(0)
-    setTurningPage(null)
-  }
-
-  const nextPage = () => {
-    if (currentPage < bookPages.length - 1 && turningPage === null) {
-      setTurnDirection('next')
-      setTurningPage(currentPage)
-      setTimeout(() => {
-        setCurrentPage(prev => prev + 1)
-        setTurningPage(null)
-      }, 600)
-    }
-  }
-
-  const prevPage = () => {
-    if (currentPage > 0 && turningPage === null) {
-      setTurnDirection('prev')
-      setTurningPage(currentPage - 1)
-      setTimeout(() => {
-        setCurrentPage(prev => prev - 1)
-        setTurningPage(null)
-      }, 600)
-    }
   }
 
   // Neural network background animation
@@ -573,277 +536,75 @@ export default function SynapsePage() {
 
       {/* 3D Book Section */}
       <section className="relative z-10 px-4 pb-12">
-        <div className="max-w-6xl mx-auto flex flex-col items-center justify-center min-h-[550px]" style={{ perspective: '2000px' }}>
+        <div className="max-w-6xl mx-auto flex flex-col items-center justify-center min-h-[550px]">
           
-          <AnimatePresence mode="wait">
-            {/* Closed Book - Front view */}
-            {bookState === 'closed' && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, rotateY: 90 }}
-                transition={{ duration: 0.5 }}
-                className="flex flex-col items-center cursor-pointer"
-                onClick={openBook}
-              >
-                <motion.div 
-                  className="relative group"
-                  whileHover={{ scale: 1.02 }}
-                  style={{ transformStyle: 'preserve-3d' }}
-                >
-                  {/* Book - 3D closed view using custom image */}
-                  <div className="relative" style={{ transformStyle: 'preserve-3d' }}>
-                    {/* Front Cover - Using provided image */}
-                    <div 
-                      className="w-72 h-[400px] rounded-r-lg rounded-l-sm relative overflow-hidden shadow-2xl"
-                      style={{
-                        boxShadow: '0 25px 50px -12px rgba(50, 30, 15, 0.6)',
-                      }}
-                    >
-                      <img 
-                        src={assetPath("/images/synapse/book-cover.webp")} 
-                        alt="Synapse Book Cover"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    
-                    {/* Pages (spine side) */}
-                    <div 
-                      className="absolute top-0 left-0 w-6 h-full origin-right"
-                      style={{ 
-                        transform: 'rotateY(-90deg) translateX(-6px)',
-                        background: 'linear-gradient(to right, #f5e6d3 0%, #e8d4b8 50%, #f5e6d3 100%)',
-                      }}
-                    >
-                      {/* Page lines */}
-                      {[...Array(20)].map((_, i) => (
-                        <div 
-                          key={i} 
-                          className="absolute w-full h-px bg-amber-300/30"
-                          style={{ top: `${5 + i * 4.5}%` }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </motion.div>
-                
-                <motion.div 
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.3 }}
-                  className="mt-8"
-                >
-                  <Button 
-                    size="lg" 
-                    className="bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 hover:opacity-90 text-white shadow-lg shadow-amber-900/30 border border-amber-700/40"
-                  >
-                    {t("synapse.openBook")}
-                  </Button>
-                </motion.div>
-              </motion.div>
-            )}
+          {/* Desktop: real 3D book with draggable pages */}
+          <div className="hidden w-full md:block">
+            <SynapseBook
+              chapters={bookPages}
+              coverSrc={assetPath("/images/synapse/book-cover.webp")}
+              language={language}
+              openLabel={t("synapse.openBook")}
+              closeLabel={t("synapse.closeBook")}
+            />
+          </div>
 
-            {/* Rotating to show spine */}
-            {bookState === 'rotating' && (
-              <motion.div
-                initial={{ rotateY: 0 }}
-                animate={{ rotateY: -90 }}
-                transition={{ duration: 0.8, ease: "easeInOut" }}
-                className="relative"
-                style={{ transformStyle: 'preserve-3d' }}
-              >
-                {/* Book rotating to show spine */}
-                <div className="relative" style={{ transformStyle: 'preserve-3d' }}>
-                  {/* Front Cover - using provided image */}
-                  <div 
-                    className="w-72 h-[400px] rounded-r-lg rounded-l-sm relative overflow-hidden"
-                  >
-                    <img 
-                      src={assetPath("/images/synapse/book-cover.webp")} 
-                      alt="Synapse Book Cover"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  
-                  {/* Pages side */}
-                  <div 
-                    className="absolute top-0 left-0 w-8 h-full origin-right"
-                    style={{ 
-                      transform: 'rotateY(-90deg) translateX(-8px)',
-                      background: 'linear-gradient(to right, #f5e6d3 0%, #e8d4b8 50%, #f5e6d3 100%)',
-                    }}
-                  >
-                    {[...Array(25)].map((_, i) => (
-                      <div 
-                        key={i} 
-                        className="absolute w-full h-px bg-amber-400/40"
-                        style={{ top: `${4 + i * 3.7}%` }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            {/* Opening animation */}
-            {bookState === 'opening' && (
-              <motion.div
-                initial={{ rotateY: -90 }}
-                animate={{ rotateY: 0 }}
-                transition={{ duration: 0.8, ease: "easeOut" }}
-                className="relative"
-                style={{ transformStyle: 'preserve-3d' }}
-              >
-                {/* Open book base - using provided image */}
-                <div className="relative" style={{ transformStyle: 'preserve-3d' }}>
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.4 }}
-                    className="relative aspect-[7/4.5] w-[min(92vw,700px)]"
-                  >
-                    <img 
-                      src={assetPath("/images/synapse/book-pages.webp")} 
-                      alt="Synapse Book Pages"
-                      className="w-full h-full object-contain"
-                    />
-                  </motion.div>
-                </div>
-              </motion.div>
-            )}
-
-            {/* Open Book - Reading mode */}
-            {bookState === 'open' && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="flex w-full flex-col items-center"
-              >
-                <div className="w-full max-w-xl rounded-2xl border border-amber-800/20 bg-[#f5e0b8] p-5 shadow-2xl shadow-amber-950/25 md:hidden">
+          {/* Mobile: readable card version */}
+          <div className="flex w-full flex-col items-center md:hidden">
+            {bookState !== "open" ? (
+              <button type="button" onClick={() => setBookState("open")} className="flex flex-col items-center gap-6">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={assetPath("/images/synapse/book-cover.webp")}
+                  alt="Synapse"
+                  className="h-[360px] w-[260px] rounded-r-lg rounded-l-sm object-cover shadow-2xl shadow-amber-950/40"
+                />
+                <span className="rounded-full border border-amber-700/40 bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 px-6 py-2.5 text-sm font-semibold text-white">
+                  {t("synapse.openBook")}
+                </span>
+              </button>
+            ) : (
+              <>
+                <div className="w-full max-w-xl rounded-2xl border border-amber-800/20 bg-[#f5e0b8] p-5 shadow-2xl shadow-amber-950/25">
                   <div className="rounded-xl border border-amber-800/20 bg-[radial-gradient(circle_at_50%_0%,rgba(255,248,220,0.9),rgba(245,224,184,0.96))] p-4">
                     <h3 className="mb-1 text-2xl font-bold leading-tight text-amber-900">{bookPages[currentPage].title}</h3>
                     <p className="mb-4 text-sm leading-tight text-amber-700/75">{bookPages[currentPage].subtitle}</p>
-                    <div className="min-h-[360px] text-amber-900">
-                      {bookPages[currentPage].content}
-                    </div>
+                    <div className="min-h-[360px] text-amber-900">{bookPages[currentPage].content}</div>
                   </div>
                 </div>
-
-                {/* Open Book - using provided background image */}
-                <div 
-                  className="relative hidden md:block"
-                  style={{ perspective: '2000px', transformStyle: 'preserve-3d' }}
-                >
-                  {/* Book pages background */}
-                  <div className="relative aspect-[7/4.5] w-[min(98vw,960px,calc((100vh-11rem)*1.55))]">
-                    <img 
-                      src={assetPath("/images/synapse/book-pages.webp")} 
-                      alt="Synapse Book Pages"
-                      className="absolute inset-0 w-full h-full object-contain"
-                    />
-                    
-                    {/* Left Page Content Overlay */}
-                    <div className="absolute left-[10%] top-[8.6%] h-[80.5%] w-[37.2%] overflow-hidden rounded-[2px] bg-transparent">
-                      <div className="relative z-10 flex h-full flex-col p-[clamp(0.35rem,1.25vw,0.75rem)]">
-                        <h3 className="mb-0.5 text-[clamp(0.78rem,1.75vw,1.12rem)] font-bold leading-tight text-amber-900">{bookPages[currentPage].title}</h3>
-                        <p className="mb-1.5 text-[clamp(0.55rem,1.05vw,0.72rem)] leading-tight text-amber-700/70">{bookPages[currentPage].subtitle}</p>
-                        <div className="min-h-0 flex-1 overflow-hidden text-[clamp(0.58rem,1.05vw,0.78rem)]">
-                          {bookPages[currentPage].content}
-                        </div>
-                      </div>
-                    </div>
-                    
-                    {/* Right Page Text Overlay */}
-                    <div className="pointer-events-none absolute right-[9.2%] top-[8.6%] h-[80.5%] w-[37.2%] overflow-hidden rounded-[2px] bg-transparent">
-                      <div className="absolute left-[46%] top-[52%] flex w-[78%] -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
-                        <p className="font-serif text-[clamp(0.72rem,1.12vw,1rem)] leading-relaxed text-[#8a3f16]">
-                          {language === "fr" ? "Utilisez les flèches pour tourner les pages" : "Use the arrows to turn the pages"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Page numbers */}
-                    <div className="absolute bottom-[10%] left-[13%] text-[clamp(0.65rem,1.3vw,0.75rem)] text-amber-600/50">
-                      {currentPage * 2 + 1}
-                    </div>
-                    <div className="absolute bottom-[10%] right-[13%] text-[clamp(0.65rem,1.3vw,0.75rem)] text-amber-600/50">
-                      {currentPage * 2 + 2}
-                    </div>
-                    
-                    {/* Turning page overlay */}
-                    {turningPage !== null && (
-                      <motion.div
-                        initial={{ rotateY: turnDirection === 'next' ? 0 : -180 }}
-                        animate={{ rotateY: turnDirection === 'next' ? -180 : 0 }}
-                        transition={{ duration: 0.6, ease: "easeInOut" }}
-                        className="absolute right-[6.4%] top-[1.5%] h-[93%] w-[43.8%] rounded-[3px] bg-[#ead9bd]/90 shadow-[inset_10px_0_18px_rgba(120,53,15,0.14),-10px_8px_18px_rgba(92,45,14,0.14)]"
-                        style={{ 
-                          transformOrigin: 'left center',
-                          backfaceVisibility: 'hidden'
-                        }}
-                      />
-                    )}
-                  </div>
-                </div>
-                
-                {/* Navigation */}
-                <div className="flex items-center gap-4 mt-8">
+                <div className="mt-6 flex items-center gap-4">
                   <Button
                     variant="outline"
                     size="icon"
-                    onClick={prevPage}
-                    disabled={currentPage === 0 || turningPage !== null}
-                    className="rounded-full bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 text-white border border-amber-700/40 shadow-md shadow-amber-900/25 hover:opacity-90 disabled:opacity-40"
+                    onClick={() => setCurrentPage((page) => Math.max(0, page - 1))}
+                    disabled={currentPage === 0}
+                    className="rounded-full bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 text-white border border-amber-700/40 disabled:opacity-40"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </Button>
-                  
-                  {/* Page dots */}
-                  <div className="flex gap-2">
-                    {bookPages.map((_, index) => (
-                      <button
-                        key={index}
-                        onClick={() => {
-                          if (turningPage === null && index !== currentPage) {
-                            setTurnDirection(index > currentPage ? 'next' : 'prev')
-                            setTurningPage(currentPage)
-                            setTimeout(() => {
-                              setCurrentPage(index)
-                              setTurningPage(null)
-                            }, 600)
-                          }
-                        }}
-                        className={`w-2 h-2 rounded-full transition-all ${
-                          index === currentPage 
-                            ? "w-6 bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500" 
-                            : "bg-amber-800/30 hover:bg-amber-700/50"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  
+                  <span className="text-sm text-amber-200/80">
+                    {currentPage + 1} / {bookPages.length}
+                  </span>
                   <Button
                     variant="outline"
                     size="icon"
-                    onClick={nextPage}
-                    disabled={currentPage === bookPages.length - 1 || turningPage !== null}
-                    className="rounded-full bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 text-white border border-amber-700/40 shadow-md shadow-amber-900/25 hover:opacity-90 disabled:opacity-40"
+                    onClick={() => setCurrentPage((page) => Math.min(bookPages.length - 1, page + 1))}
+                    disabled={currentPage === bookPages.length - 1}
+                    className="rounded-full bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 text-white border border-amber-700/40 disabled:opacity-40"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </Button>
                 </div>
-                
-                {/* Close button */}
-                <Button 
-                  variant="ghost" 
+                <Button
+                  variant="ghost"
                   onClick={closeBook}
-                  className="mt-4 bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 hover:opacity-90 text-white shadow-md shadow-amber-900/25 border border-amber-700/40"
+                  className="mt-4 bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 text-white border border-amber-700/40"
                 >
                   {t("synapse.closeBook")}
                 </Button>
-              </motion.div>
+              </>
             )}
-          </AnimatePresence>
+          </div>
         </div>
       </section>
 
@@ -873,9 +634,9 @@ export default function SynapsePage() {
               <h3 className="mb-2 text-lg font-bold">Easter egg - Synapse</h3>
               <div className="space-y-2 text-sm leading-relaxed text-amber-950">
                 <p><strong>{language === "fr" ? "Stack/imports :" : "Stack/imports:"}</strong> {language === "fr" ? "la page combine Canvas API, Framer Motion, lucide-react, `Button`, `Badge` et les hooks `useRef`, `useEffect`, `useState`." : "the page combines Canvas API, Framer Motion, lucide-react, `Button`, `Badge` and the `useRef`, `useEffect`, `useState` hooks."}</p>
-                <p><strong>{language === "fr" ? "États clés :" : "Key states:"}</strong> {language === "fr" ? "`bookState`, `currentPage`, `turningPage` et `turnDirection` contrôlent le livre; `neuronsRef` et `impulsesRef` animent le fond." : "`bookState`, `currentPage`, `turningPage` and `turnDirection` control the book; `neuronsRef` and `impulsesRef` animate the background."}</p>
+                <p><strong>{language === "fr" ? "États clés :" : "Key states:"}</strong> {language === "fr" ? "chaque feuille du livre a un recto et un verso et pivote sur la reliure via une `MotionValue` d'angle (Framer Motion); `neuronsRef` et `impulsesRef` animent le fond." : "each book sheet has a front and back and hinges on the spine through an angle `MotionValue` (Framer Motion); `neuronsRef` and `impulsesRef` animate the background."}</p>
                 <p><strong>{language === "fr" ? "Interaction :" : "Interaction:"}</strong> {language === "fr" ? "`openBook()` enchaîne `rotating {'->'} opening {'->'} open`, puis le contenu est rendu depuis le tableau `bookPages`." : "`openBook()` chains `rotating {'->'} opening {'->'} open`, then content is rendered from the `bookPages` array."}</p>
-                <p><strong>{language === "fr" ? "Astuce :" : "Main trick:"}</strong> {language === "fr" ? "sur desktop, les pages sont des overlays `absolute` en pourcentages sur `book-pages.webp`; sur mobile, le contenu bascule en carte lisible." : "on desktop, pages are `absolute` percentage-based overlays on `book-pages.webp`; on mobile, the content switches to a readable card layout."}</p>
+                <p><strong>{language === "fr" ? "Astuce :" : "Main trick:"}</strong> {language === "fr" ? "la profondeur des feuilles passe par `translateZ` (en 3D, `z-index` ne suffit plus), et un léger `skewY` lié au sinus de l'angle simule la courbure du papier. Sur mobile, le contenu bascule en carte lisible." : "sheet stacking uses `translateZ` (in 3D, `z-index` is not enough), and a slight `skewY` driven by the sine of the angle fakes the paper curl. On mobile, the content switches to a readable card."}</p>
               </div>
             </motion.div>
           </motion.div>
