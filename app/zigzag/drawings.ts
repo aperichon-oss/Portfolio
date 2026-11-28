@@ -1,367 +1,269 @@
-/* Reference drawings the player reproduces, rendered with Canvas 2D. */
+/* Reference drawings the player reproduces.
+   Sticker style matching the ZigZag mascot: flat colours, rounded shapes and a
+   thick charcoal outline. Few shapes each, so they stay easy to redraw. */
 
 export type ReferenceDrawing = {
   name: string
   nameEn: string
+  /** Main colour, used to tell whether the player's drawing "looks right". */
+  mainHue: Hue
   draw: (ctx: CanvasRenderingContext2D, size: number) => void
 }
 
-// Fun colorful drawings to reproduce - more artistic, less geometric
+export type Hue = "pink" | "orange" | "yellow" | "green" | "turquoise" | "violet" | "dark" | "brown" | "white"
+
+const INK = "#2C2A35"
+const PINK = "#F54291"
+const ORANGE = "#FF912D"
+const TURQUOISE = "#40C4D4"
+const MINT = "#9BE3DA"
+const YELLOW = "#FFD54F"
+const VIOLET = "#8B6CEF"
+const CREAM = "#FFF4E2"
+
+/** Fill then outline the current path, sticker style. */
+function sticker(ctx: CanvasRenderingContext2D, size: number, fill: string, line = 0.028) {
+  ctx.fillStyle = fill
+  ctx.fill()
+  ctx.lineWidth = size * line
+  ctx.lineJoin = "round"
+  ctx.lineCap = "round"
+  ctx.strokeStyle = INK
+  ctx.stroke()
+}
+
+function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.fillStyle = color
+  ctx.fill()
+}
+
+function cloud(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, size: number) {
+  ctx.beginPath()
+  ctx.moveTo(x - s * 1.1, y + s * 0.45)
+  ctx.arc(x - s * 0.65, y + s * 0.05, s * 0.45, Math.PI * 0.85, Math.PI * 1.6)
+  ctx.arc(x, y - s * 0.2, s * 0.55, Math.PI * 1.1, Math.PI * 1.95)
+  ctx.arc(x + s * 0.7, y + s * 0.08, s * 0.42, Math.PI * 1.35, Math.PI * 0.2)
+  ctx.closePath()
+  sticker(ctx, size, "#ffffff")
+}
+
 export const DRAWINGS: ReferenceDrawing[] = [
   {
     name: "Chat",
     nameEn: "Cat",
-    draw: (ctx: CanvasRenderingContext2D, size: number) => {
-      const cx = size / 2, cy = size / 2
-      // Head
-      ctx.fillStyle = "#F97316"
+    mainHue: "orange",
+    draw: (ctx, size) => {
+      const s = size
+      // tail
       ctx.beginPath()
-      ctx.arc(cx, cy + 10, size * 0.28, 0, Math.PI * 2)
-      ctx.fill()
-      // Ears
-      ctx.beginPath()
-      ctx.moveTo(cx - size * 0.22, cy - size * 0.1)
-      ctx.lineTo(cx - size * 0.15, cy - size * 0.3)
-      ctx.lineTo(cx - size * 0.05, cy - size * 0.1)
-      ctx.fillStyle = "#F97316"
-      ctx.fill()
-      ctx.beginPath()
-      ctx.moveTo(cx + size * 0.22, cy - size * 0.1)
-      ctx.lineTo(cx + size * 0.15, cy - size * 0.3)
-      ctx.lineTo(cx + size * 0.05, cy - size * 0.1)
-      ctx.fill()
-      // Inner ears
-      ctx.fillStyle = "#FBBF24"
-      ctx.beginPath()
-      ctx.moveTo(cx - size * 0.18, cy - size * 0.08)
-      ctx.lineTo(cx - size * 0.15, cy - size * 0.2)
-      ctx.lineTo(cx - size * 0.1, cy - size * 0.08)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.moveTo(cx + size * 0.18, cy - size * 0.08)
-      ctx.lineTo(cx + size * 0.15, cy - size * 0.2)
-      ctx.lineTo(cx + size * 0.1, cy - size * 0.08)
-      ctx.fill()
-      // Eyes
-      ctx.fillStyle = "#1a1a2e"
-      ctx.beginPath()
-      ctx.ellipse(cx - size * 0.1, cy, size * 0.04, size * 0.06, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.ellipse(cx + size * 0.1, cy, size * 0.04, size * 0.06, 0, 0, Math.PI * 2)
-      ctx.fill()
-      // Eye shine
-      ctx.fillStyle = "#FFFFFF"
-      ctx.beginPath()
-      ctx.arc(cx - size * 0.11, cy - size * 0.02, size * 0.015, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.arc(cx + size * 0.09, cy - size * 0.02, size * 0.015, 0, Math.PI * 2)
-      ctx.fill()
-      // Nose
-      ctx.fillStyle = "#EC4899"
-      ctx.beginPath()
-      ctx.moveTo(cx, cy + size * 0.08)
-      ctx.lineTo(cx - size * 0.03, cy + size * 0.12)
-      ctx.lineTo(cx + size * 0.03, cy + size * 0.12)
-      ctx.fill()
-      // Mouth
-      ctx.strokeStyle = "#1a1a2e"
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.moveTo(cx, cy + size * 0.12)
-      ctx.quadraticCurveTo(cx - size * 0.08, cy + size * 0.2, cx - size * 0.12, cy + size * 0.15)
+      ctx.moveTo(s * 0.66, s * 0.82)
+      ctx.bezierCurveTo(s * 0.92, s * 0.84, s * 0.92, s * 0.55, s * 0.78, s * 0.5)
+      ctx.lineWidth = s * 0.07
+      ctx.lineCap = "round"
+      ctx.strokeStyle = INK
       ctx.stroke()
-      ctx.beginPath()
-      ctx.moveTo(cx, cy + size * 0.12)
-      ctx.quadraticCurveTo(cx + size * 0.08, cy + size * 0.2, cx + size * 0.12, cy + size * 0.15)
+      ctx.lineWidth = s * 0.045
+      ctx.strokeStyle = ORANGE
       ctx.stroke()
-      // Whiskers
-      ctx.strokeStyle = "#1a1a2e"
-      ctx.lineWidth = 1.5
+      // body (bean)
       ctx.beginPath()
-      ctx.moveTo(cx - size * 0.15, cy + size * 0.08)
-      ctx.lineTo(cx - size * 0.35, cy + size * 0.05)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.moveTo(cx - size * 0.15, cy + size * 0.12)
-      ctx.lineTo(cx - size * 0.35, cy + size * 0.14)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.moveTo(cx + size * 0.15, cy + size * 0.08)
-      ctx.lineTo(cx + size * 0.35, cy + size * 0.05)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.moveTo(cx + size * 0.15, cy + size * 0.12)
-      ctx.lineTo(cx + size * 0.35, cy + size * 0.14)
-      ctx.stroke()
-    }
-  },
-  {
-    name: "Cupcake",
-    nameEn: "Cupcake",
-    draw: (ctx: CanvasRenderingContext2D, size: number) => {
-      const cx = size / 2, cy = size / 2
-      // Wrapper
-      ctx.fillStyle = "#EC4899"
-      ctx.beginPath()
-      ctx.moveTo(cx - size * 0.25, cy + size * 0.05)
-      ctx.lineTo(cx - size * 0.2, cy + size * 0.35)
-      ctx.lineTo(cx + size * 0.2, cy + size * 0.35)
-      ctx.lineTo(cx + size * 0.25, cy + size * 0.05)
+      ctx.moveTo(s * 0.3, s * 0.86)
+      ctx.bezierCurveTo(s * 0.24, s * 0.62, s * 0.34, s * 0.5, s * 0.5, s * 0.5)
+      ctx.bezierCurveTo(s * 0.66, s * 0.5, s * 0.76, s * 0.62, s * 0.7, s * 0.86)
       ctx.closePath()
-      ctx.fill()
-      // Wrapper lines
-      ctx.strokeStyle = "#DB2777"
-      ctx.lineWidth = 2
-      for (let i = -2; i <= 2; i++) {
-        ctx.beginPath()
-        ctx.moveTo(cx + i * size * 0.08, cy + size * 0.05)
-        ctx.lineTo(cx + i * size * 0.065, cy + size * 0.35)
-        ctx.stroke()
-      }
-      // Frosting
-      ctx.fillStyle = "#A855F7"
+      sticker(ctx, s, ORANGE)
+      // head with ears
       ctx.beginPath()
-      ctx.moveTo(cx - size * 0.28, cy + size * 0.05)
-      ctx.quadraticCurveTo(cx - size * 0.3, cy - size * 0.1, cx - size * 0.15, cy - size * 0.1)
-      ctx.quadraticCurveTo(cx - size * 0.1, cy - size * 0.25, cx, cy - size * 0.2)
-      ctx.quadraticCurveTo(cx + size * 0.1, cy - size * 0.25, cx + size * 0.15, cy - size * 0.1)
-      ctx.quadraticCurveTo(cx + size * 0.3, cy - size * 0.1, cx + size * 0.28, cy + size * 0.05)
+      ctx.moveTo(s * 0.27, s * 0.42)
+      ctx.lineTo(s * 0.29, s * 0.14)
+      ctx.lineTo(s * 0.42, s * 0.25)
+      ctx.quadraticCurveTo(s * 0.5, s * 0.22, s * 0.58, s * 0.25)
+      ctx.lineTo(s * 0.71, s * 0.14)
+      ctx.lineTo(s * 0.73, s * 0.42)
+      ctx.bezierCurveTo(s * 0.73, s * 0.58, s * 0.27, s * 0.58, s * 0.27, s * 0.42)
       ctx.closePath()
-      ctx.fill()
-      // Cherry
-      ctx.fillStyle = "#EF4444"
+      sticker(ctx, s, ORANGE)
+      // inner ears
+      ctx.fillStyle = PINK
       ctx.beginPath()
-      ctx.arc(cx, cy - size * 0.22, size * 0.08, 0, Math.PI * 2)
+      ctx.moveTo(s * 0.31, s * 0.22)
+      ctx.lineTo(s * 0.38, s * 0.27)
+      ctx.lineTo(s * 0.32, s * 0.31)
       ctx.fill()
-      // Cherry stem
-      ctx.strokeStyle = "#22C55E"
-      ctx.lineWidth = 3
       ctx.beginPath()
-      ctx.moveTo(cx, cy - size * 0.3)
-      ctx.quadraticCurveTo(cx + size * 0.05, cy - size * 0.38, cx + size * 0.08, cy - size * 0.35)
+      ctx.moveTo(s * 0.69, s * 0.22)
+      ctx.lineTo(s * 0.62, s * 0.27)
+      ctx.lineTo(s * 0.68, s * 0.31)
+      ctx.fill()
+      // face
+      dot(ctx, s * 0.41, s * 0.38, s * 0.03, INK)
+      dot(ctx, s * 0.59, s * 0.38, s * 0.03, INK)
+      dot(ctx, s * 0.42, s * 0.37, s * 0.01, "#fff")
+      dot(ctx, s * 0.6, s * 0.37, s * 0.01, "#fff")
+      dot(ctx, s * 0.35, s * 0.45, s * 0.028, "#FF8FB8")
+      dot(ctx, s * 0.65, s * 0.45, s * 0.028, "#FF8FB8")
+      ctx.beginPath()
+      ctx.moveTo(s * 0.48, s * 0.43)
+      ctx.lineTo(s * 0.52, s * 0.43)
+      ctx.lineTo(s * 0.5, s * 0.455)
+      ctx.closePath()
+      ctx.fillStyle = PINK
+      ctx.fill()
+      ctx.beginPath()
+      ctx.moveTo(s * 0.46, s * 0.475)
+      ctx.quadraticCurveTo(s * 0.5, s * 0.5, s * 0.5, s * 0.46)
+      ctx.quadraticCurveTo(s * 0.5, s * 0.5, s * 0.54, s * 0.475)
+      ctx.lineWidth = s * 0.012
+      ctx.strokeStyle = INK
       ctx.stroke()
-      // Cherry shine
-      ctx.fillStyle = "#FFFFFF"
+      // belly
       ctx.beginPath()
-      ctx.arc(cx - size * 0.025, cy - size * 0.24, size * 0.02, 0, Math.PI * 2)
+      ctx.ellipse(s * 0.5, s * 0.72, s * 0.09, s * 0.12, 0, 0, Math.PI * 2)
+      ctx.fillStyle = CREAM
       ctx.fill()
-    }
+    },
   },
   {
     name: "Arc-en-ciel",
     nameEn: "Rainbow",
-    draw: (ctx: CanvasRenderingContext2D, size: number) => {
-      const cx = size / 2, cy = size * 0.65
-      const colors = ["#EF4444", "#F97316", "#FBBF24", "#22C55E", "#06B6D4", "#8B5CF6"]
-      const baseRadius = size * 0.45
-      const bandWidth = size * 0.06
-      
-      colors.forEach((color, i) => {
-        ctx.strokeStyle = color
-        ctx.lineWidth = bandWidth
+    mainHue: "pink",
+    draw: (ctx, size) => {
+      const s = size
+      const cx = s * 0.5
+      const cy = s * 0.68
+      const bands = [PINK, ORANGE, YELLOW, TURQUOISE]
+      bands.forEach((color, i) => {
+        const outer = s * (0.4 - i * 0.075)
+        const inner = outer - s * 0.075
         ctx.beginPath()
-        ctx.arc(cx, cy, baseRadius - i * bandWidth, Math.PI, 0, false)
-        ctx.stroke()
+        ctx.arc(cx, cy, outer, Math.PI, 0)
+        ctx.arc(cx, cy, inner, 0, Math.PI, true)
+        ctx.closePath()
+        sticker(ctx, s, color, 0.02)
       })
-      
-      // Clouds
-      const drawCloud = (x: number, y: number, scale: number) => {
-        ctx.fillStyle = "#FFFFFF"
+      cloud(ctx, s * 0.2, s * 0.7, s * 0.13, s)
+      cloud(ctx, s * 0.8, s * 0.7, s * 0.13, s)
+      // sparkles
+      ;[[0.18, 0.25], [0.84, 0.3], [0.5, 0.14]].forEach(([x, y]) => {
         ctx.beginPath()
-        ctx.arc(x, y, size * 0.08 * scale, 0, Math.PI * 2)
-        ctx.arc(x + size * 0.06 * scale, y - size * 0.03 * scale, size * 0.06 * scale, 0, Math.PI * 2)
-        ctx.arc(x + size * 0.1 * scale, y, size * 0.07 * scale, 0, Math.PI * 2)
-        ctx.arc(x - size * 0.05 * scale, y - size * 0.02 * scale, size * 0.05 * scale, 0, Math.PI * 2)
+        ctx.moveTo(s * x, s * (y - 0.035))
+        ctx.quadraticCurveTo(s * x, s * y, s * (x + 0.035), s * y)
+        ctx.quadraticCurveTo(s * x, s * y, s * x, s * (y + 0.035))
+        ctx.quadraticCurveTo(s * x, s * y, s * (x - 0.035), s * y)
+        ctx.quadraticCurveTo(s * x, s * y, s * x, s * (y - 0.035))
+        ctx.fillStyle = YELLOW
         ctx.fill()
-      }
-      
-      drawCloud(cx - size * 0.35, cy, 1)
-      drawCloud(cx + size * 0.35, cy, 1)
-    }
-  },
-  {
-    name: "Fleur",
-    nameEn: "Flower",
-    draw: (ctx: CanvasRenderingContext2D, size: number) => {
-      const cx = size / 2, cy = size / 2
-      // Stem
-      ctx.strokeStyle = "#22C55E"
-      ctx.lineWidth = size * 0.04
-      ctx.lineCap = "round"
-      ctx.beginPath()
-      ctx.moveTo(cx, cy + size * 0.1)
-      ctx.quadraticCurveTo(cx - size * 0.1, cy + size * 0.25, cx, cy + size * 0.4)
-      ctx.stroke()
-      // Leaves
-      ctx.fillStyle = "#22C55E"
-      ctx.beginPath()
-      ctx.ellipse(cx - size * 0.12, cy + size * 0.25, size * 0.08, size * 0.04, -Math.PI / 4, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.ellipse(cx + size * 0.08, cy + size * 0.32, size * 0.07, size * 0.035, Math.PI / 4, 0, Math.PI * 2)
-      ctx.fill()
-      // Petals
-      const petalColors = ["#EC4899", "#F472B6", "#EC4899", "#F472B6", "#EC4899"]
-      for (let i = 0; i < 5; i++) {
-        ctx.fillStyle = petalColors[i]
-        const angle = (i * Math.PI * 2) / 5 - Math.PI / 2
-        const px = cx + Math.cos(angle) * size * 0.15
-        const py = cy - size * 0.05 + Math.sin(angle) * size * 0.15
-        ctx.beginPath()
-        ctx.ellipse(px, py, size * 0.12, size * 0.08, angle + Math.PI / 2, 0, Math.PI * 2)
-        ctx.fill()
-      }
-      // Center
-      ctx.fillStyle = "#FBBF24"
-      ctx.beginPath()
-      ctx.arc(cx, cy - size * 0.05, size * 0.1, 0, Math.PI * 2)
-      ctx.fill()
-      // Center details
-      ctx.fillStyle = "#F59E0B"
-      for (let i = 0; i < 5; i++) {
-        const angle = (i * Math.PI * 2) / 5
-        ctx.beginPath()
-        ctx.arc(cx + Math.cos(angle) * size * 0.04, cy - size * 0.05 + Math.sin(angle) * size * 0.04, size * 0.015, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
-  },
-  {
-    name: "Glace",
-    nameEn: "Ice Cream",
-    draw: (ctx: CanvasRenderingContext2D, size: number) => {
-      const cx = size / 2, cy = size / 2
-      // Cone
-      ctx.fillStyle = "#D97706"
-      ctx.beginPath()
-      ctx.moveTo(cx - size * 0.18, cy + size * 0.05)
-      ctx.lineTo(cx, cy + size * 0.4)
-      ctx.lineTo(cx + size * 0.18, cy + size * 0.05)
-      ctx.closePath()
-      ctx.fill()
-      // Cone pattern
-      ctx.strokeStyle = "#B45309"
-      ctx.lineWidth = 1.5
-      for (let i = 0; i < 4; i++) {
-        const y = cy + size * 0.1 + i * size * 0.07
-        const w = size * 0.15 - i * size * 0.035
-        ctx.beginPath()
-        ctx.moveTo(cx - w, y)
-        ctx.lineTo(cx + w, y)
-        ctx.stroke()
-      }
-      // Cross pattern
-      ctx.beginPath()
-      ctx.moveTo(cx - size * 0.12, cy + size * 0.08)
-      ctx.lineTo(cx + size * 0.05, cy + size * 0.32)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.moveTo(cx + size * 0.12, cy + size * 0.08)
-      ctx.lineTo(cx - size * 0.05, cy + size * 0.32)
-      ctx.stroke()
-      // Ice cream scoops
-      ctx.fillStyle = "#F472B6" // Pink scoop
-      ctx.beginPath()
-      ctx.arc(cx - size * 0.08, cy - size * 0.02, size * 0.12, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = "#A855F7" // Purple scoop
-      ctx.beginPath()
-      ctx.arc(cx + size * 0.08, cy - size * 0.02, size * 0.12, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = "#06B6D4" // Cyan scoop on top
-      ctx.beginPath()
-      ctx.arc(cx, cy - size * 0.18, size * 0.13, 0, Math.PI * 2)
-      ctx.fill()
-      // Sprinkles on top scoop
-      const sprinkleColors = ["#FBBF24", "#EC4899", "#22C55E", "#FFFFFF"]
-      for (let i = 0; i < 8; i++) {
-        ctx.fillStyle = sprinkleColors[i % sprinkleColors.length]
-        const angle = (i / 8) * Math.PI * 2
-        const r = size * 0.08
-        ctx.beginPath()
-        ctx.ellipse(
-          cx + Math.cos(angle) * r,
-          cy - size * 0.18 + Math.sin(angle) * r * 0.6,
-          size * 0.012,
-          size * 0.005,
-          angle,
-          0,
-          Math.PI * 2
-        )
-        ctx.fill()
-      }
-    }
+      })
+    },
   },
   {
     name: "Papillon",
     nameEn: "Butterfly",
-    draw: (ctx: CanvasRenderingContext2D, size: number) => {
-      const cx = size / 2, cy = size / 2
-      // Wings
-      // Top left wing
-      ctx.fillStyle = "#A855F7"
+    mainHue: "violet",
+    draw: (ctx, size) => {
+      const s = size
+      const wing = (dir: 1 | -1, top: boolean) => {
+        ctx.beginPath()
+        ctx.moveTo(s * 0.5, s * (top ? 0.46 : 0.54))
+        if (top) {
+          ctx.bezierCurveTo(s * (0.5 + dir * 0.12), s * 0.12, s * (0.5 + dir * 0.42), s * 0.14, s * (0.5 + dir * 0.38), s * 0.4)
+          ctx.bezierCurveTo(s * (0.5 + dir * 0.35), s * 0.52, s * (0.5 + dir * 0.15), s * 0.52, s * 0.5, s * 0.48)
+        } else {
+          ctx.bezierCurveTo(s * (0.5 + dir * 0.3), s * 0.52, s * (0.5 + dir * 0.34), s * 0.72, s * (0.5 + dir * 0.24), s * 0.8)
+          ctx.bezierCurveTo(s * (0.5 + dir * 0.14), s * 0.86, s * (0.5 + dir * 0.04), s * 0.72, s * 0.5, s * 0.56)
+        }
+        ctx.closePath()
+        sticker(ctx, s, top ? VIOLET : PINK)
+      }
+      wing(-1, true)
+      wing(1, true)
+      wing(-1, false)
+      wing(1, false)
+      // wing spots
+      dot(ctx, s * 0.27, s * 0.31, s * 0.05, MINT)
+      dot(ctx, s * 0.73, s * 0.31, s * 0.05, MINT)
+      dot(ctx, s * 0.33, s * 0.68, s * 0.035, YELLOW)
+      dot(ctx, s * 0.67, s * 0.68, s * 0.035, YELLOW)
+      // body
       ctx.beginPath()
-      ctx.ellipse(cx - size * 0.18, cy - size * 0.1, size * 0.15, size * 0.2, -Math.PI / 6, 0, Math.PI * 2)
-      ctx.fill()
-      // Top right wing
+      ctx.ellipse(s * 0.5, s * 0.52, s * 0.035, s * 0.22, 0, 0, Math.PI * 2)
+      sticker(ctx, s, INK, 0.01)
+      // antennae
       ctx.beginPath()
-      ctx.ellipse(cx + size * 0.18, cy - size * 0.1, size * 0.15, size * 0.2, Math.PI / 6, 0, Math.PI * 2)
-      ctx.fill()
-      // Bottom left wing
-      ctx.fillStyle = "#EC4899"
+      ctx.moveTo(s * 0.49, s * 0.31)
+      ctx.quadraticCurveTo(s * 0.44, s * 0.2, s * 0.38, s * 0.18)
+      ctx.moveTo(s * 0.51, s * 0.31)
+      ctx.quadraticCurveTo(s * 0.56, s * 0.2, s * 0.62, s * 0.18)
+      ctx.lineWidth = s * 0.015
+      ctx.strokeStyle = INK
+      ctx.stroke()
+      dot(ctx, s * 0.38, s * 0.18, s * 0.022, INK)
+      dot(ctx, s * 0.62, s * 0.18, s * 0.022, INK)
+    },
+  },
+  {
+    name: "Glace",
+    nameEn: "Ice cream",
+    mainHue: "pink",
+    draw: (ctx, size) => {
+      const s = size
+      // cone
       ctx.beginPath()
-      ctx.ellipse(cx - size * 0.15, cy + size * 0.12, size * 0.12, size * 0.15, -Math.PI / 4, 0, Math.PI * 2)
-      ctx.fill()
-      // Bottom right wing
+      ctx.moveTo(s * 0.32, s * 0.52)
+      ctx.lineTo(s * 0.68, s * 0.52)
+      ctx.lineTo(s * 0.5, s * 0.92)
+      ctx.closePath()
+      sticker(ctx, s, "#E9A85B")
+      ctx.save()
+      ctx.clip()
+      ctx.strokeStyle = "rgba(44,42,53,0.35)"
+      ctx.lineWidth = s * 0.012
+      for (let i = -4; i <= 4; i++) {
+        ctx.beginPath()
+        ctx.moveTo(s * (0.5 + i * 0.07), s * 0.5)
+        ctx.lineTo(s * (0.5 + i * 0.07 + 0.25), s * 0.95)
+        ctx.moveTo(s * (0.5 + i * 0.07), s * 0.5)
+        ctx.lineTo(s * (0.5 + i * 0.07 - 0.25), s * 0.95)
+        ctx.stroke()
+      }
+      ctx.restore()
+      // bottom scoop (mint) with drips
       ctx.beginPath()
-      ctx.ellipse(cx + size * 0.15, cy + size * 0.12, size * 0.12, size * 0.15, Math.PI / 4, 0, Math.PI * 2)
-      ctx.fill()
-      // Wing patterns
-      ctx.fillStyle = "#06B6D4"
+      ctx.moveTo(s * 0.28, s * 0.52)
+      ctx.bezierCurveTo(s * 0.24, s * 0.3, s * 0.76, s * 0.3, s * 0.72, s * 0.52)
+      ctx.quadraticCurveTo(s * 0.68, s * 0.6, s * 0.64, s * 0.54)
+      ctx.quadraticCurveTo(s * 0.58, s * 0.62, s * 0.52, s * 0.54)
+      ctx.quadraticCurveTo(s * 0.44, s * 0.63, s * 0.4, s * 0.54)
+      ctx.quadraticCurveTo(s * 0.34, s * 0.6, s * 0.28, s * 0.52)
+      ctx.closePath()
+      sticker(ctx, s, MINT)
+      // top scoop (pink)
       ctx.beginPath()
-      ctx.arc(cx - size * 0.2, cy - size * 0.12, size * 0.05, 0, Math.PI * 2)
-      ctx.fill()
+      ctx.arc(s * 0.5, s * 0.32, s * 0.15, Math.PI * 0.9, Math.PI * 0.1)
+      ctx.quadraticCurveTo(s * 0.5, s * 0.46, s * 0.36, s * 0.38)
+      ctx.closePath()
+      sticker(ctx, s, PINK)
+      // cherry
       ctx.beginPath()
-      ctx.arc(cx + size * 0.2, cy - size * 0.12, size * 0.05, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = "#FBBF24"
-      ctx.beginPath()
-      ctx.arc(cx - size * 0.15, cy + size * 0.1, size * 0.035, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.arc(cx + size * 0.15, cy + size * 0.1, size * 0.035, 0, Math.PI * 2)
-      ctx.fill()
-      // Body
-      ctx.fillStyle = "#1a1a2e"
-      ctx.beginPath()
-      ctx.ellipse(cx, cy, size * 0.03, size * 0.18, 0, 0, Math.PI * 2)
-      ctx.fill()
-      // Head
-      ctx.beginPath()
-      ctx.arc(cx, cy - size * 0.2, size * 0.045, 0, Math.PI * 2)
-      ctx.fill()
-      // Antennae
-      ctx.strokeStyle = "#1a1a2e"
-      ctx.lineWidth = 2
-      ctx.lineCap = "round"
-      ctx.beginPath()
-      ctx.moveTo(cx - size * 0.02, cy - size * 0.23)
-      ctx.quadraticCurveTo(cx - size * 0.08, cy - size * 0.35, cx - size * 0.1, cy - size * 0.32)
+      ctx.moveTo(s * 0.52, s * 0.16)
+      ctx.quadraticCurveTo(s * 0.56, s * 0.07, s * 0.62, s * 0.06)
+      ctx.lineWidth = s * 0.014
+      ctx.strokeStyle = INK
       ctx.stroke()
       ctx.beginPath()
-      ctx.moveTo(cx + size * 0.02, cy - size * 0.23)
-      ctx.quadraticCurveTo(cx + size * 0.08, cy - size * 0.35, cx + size * 0.1, cy - size * 0.32)
-      ctx.stroke()
-      // Antenna tips
-      ctx.fillStyle = "#1a1a2e"
-      ctx.beginPath()
-      ctx.arc(cx - size * 0.1, cy - size * 0.32, size * 0.02, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.beginPath()
-      ctx.arc(cx + size * 0.1, cy - size * 0.32, size * 0.02, 0, Math.PI * 2)
-      ctx.fill()
-    }
+      ctx.arc(s * 0.5, s * 0.18, s * 0.045, 0, Math.PI * 2)
+      sticker(ctx, s, "#E53950", 0.018)
+      // sprinkles
+      ;[[0.42, 0.28, 0.4, YELLOW], [0.56, 0.26, -0.5, TURQUOISE], [0.47, 0.36, 1.2, ORANGE], [0.6, 0.34, 0.2, "#fff"]].forEach(([x, y, r, c]) => {
+        ctx.save()
+        ctx.translate(s * (x as number), s * (y as number))
+        ctx.rotate(r as number)
+        ctx.fillStyle = c as string
+        ctx.fillRect(-s * 0.018, -s * 0.006, s * 0.036, s * 0.012)
+        ctx.restore()
+      })
+    },
   },
 ]
