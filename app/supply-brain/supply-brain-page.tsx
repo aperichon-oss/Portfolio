@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import Image from "next/image"
 import { BarChart3, Bot, Database, LineChart, Leaf, AlertTriangle, Cpu, Layout, Server, X, MapPin, Radar, ExternalLink } from "lucide-react"
@@ -87,6 +87,11 @@ export default function SupplyBrainPage() {
   const focusStep = (id: number) => {
     setFocusedStep(id)
     window.setTimeout(() => setSelectedStep(id), 850)
+  }
+  // From one step to the next: close the panel, fly over the globe, reopen.
+  const travelTo = (id: number) => {
+    setSelectedStep(null)
+    focusStep(id)
   }
   const [started, setStarted] = useState(false)
   const [showEasterEgg, setShowEasterEgg] = useState(false)
@@ -315,15 +320,30 @@ export default function SupplyBrainPage() {
               >
                 <h1 className="text-3xl font-bold text-foreground mb-2">{t("supply.title")}</h1>
                 <p className="text-muted-foreground">
-                  {language === "fr" 
-                    ? "Faites tourner le globe et cliquez sur une ville pour découvrir chaque étape du projet" 
-                    : "Spin the globe and click a city to discover each project step"}
+                  {language === "fr"
+                    ? "6 entrepôts, 6 étapes du projet. Lance la visite guidée, ou clique directement sur une ville du globe."
+                    : "6 warehouses, 6 project steps. Start the guided tour, or click any city on the globe."}
                 </p>
+                <Button size="lg" className="mt-5 bg-blue-500 hover:bg-blue-600" onClick={() => focusStep(1)}>
+                  <Radar className="mr-2 h-5 w-5" />
+                  {language === "fr" ? "Lancer la visite guidée" : "Start the guided tour"}
+                </Button>
               </motion.div>
 
               {/* World Map */}
               <Card className="relative overflow-hidden rounded-xl border-cyan-500/20 bg-[radial-gradient(circle_at_50%_15%,rgba(14,165,233,0.18),rgba(15,23,42,0.96)_48%,rgba(2,6,23,1))] shadow-[0_0_50px_rgba(6,182,212,0.12)]">
                 <div className="pointer-events-none absolute inset-0 opacity-45 [background-image:linear-gradient(rgba(34,211,238,0.09)_1px,transparent_1px),linear-gradient(90deg,rgba(34,211,238,0.09)_1px,transparent_1px)] [background-size:38px_38px]" />
+                {/* Live dashboard overlay, in the spirit of Nordika Pulse */}
+                <div className="pointer-events-none absolute left-4 top-4 z-10 w-56 rounded-xl border border-cyan-300/20 bg-slate-950/70 p-3 text-xs text-cyan-50 backdrop-blur-md">
+                  <div className="mb-2 flex items-center gap-2 font-semibold">
+                    <span className="relative flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                    </span>
+                    Nordika Pulse · live
+                  </div>
+                  <LiveKpis language={language} />
+                </div>
                 <div className="relative h-[460px] sm:h-[560px]">
                   <SupplyGlobe
                     steps={mapSteps}
@@ -625,6 +645,29 @@ export default function SupplyBrainPage() {
                           </div>
                         </div>
                       )}
+
+                      {/* Guided tour navigation */}
+                      <div className="mt-8 flex items-center justify-between border-t border-border pt-5">
+                        <Button
+                          variant="outline"
+                          disabled={selectedStep === 1}
+                          onClick={() => travelTo(selectedStep - 1)}
+                        >
+                          ← {language === "fr" ? "Étape précédente" : "Previous step"}
+                        </Button>
+                        <span className="text-sm text-muted-foreground">
+                          {selectedStep} / {mapSteps.length}
+                        </span>
+                        {selectedStep < mapSteps.length ? (
+                          <Button className="bg-blue-500 hover:bg-blue-600" onClick={() => travelTo(selectedStep + 1)}>
+                            {language === "fr" ? `Cap sur ${mapSteps[selectedStep].city}` : `Fly to ${mapSteps[selectedStep].city}`} →
+                          </Button>
+                        ) : (
+                          <Button variant="outline" onClick={() => setSelectedStep(null)}>
+                            {language === "fr" ? "Terminer la visite" : "End tour"}
+                          </Button>
+                        )}
+                      </div>
                     </motion.div>
                   </motion.div>
                 )}
@@ -670,6 +713,32 @@ export default function SupplyBrainPage() {
       </AnimatePresence>
 
       <Footer />
+    </div>
+  )
+}
+
+/* Animated demo KPIs shown over the globe (illustrative values). */
+function LiveKpis({ language }: { language: "fr" | "en" }) {
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((value) => value + 1), 1800)
+    return () => window.clearInterval(id)
+  }, [])
+  const wave = (seed: number, amplitude: number) => Math.round(Math.sin(tick * 0.9 + seed) * amplitude)
+  const kpis = [
+    { label: language === "fr" ? "Commandes / h" : "Orders / h", value: 1284 + wave(1, 37), color: "text-cyan-300" },
+    { label: language === "fr" ? "Stock couvert" : "Stock coverage", value: `${(92 + wave(2, 3)).toString()} %`, color: "text-emerald-300" },
+    { label: language === "fr" ? "Colis en transit" : "Parcels in transit", value: 18, color: "text-amber-300" },
+    { label: "CO₂ (t)", value: (4.2 + wave(3, 2) / 10).toFixed(1), color: "text-lime-300" },
+  ]
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {kpis.map((kpi) => (
+        <div key={kpi.label} className="rounded-lg bg-white/5 px-2 py-1.5">
+          <p className="text-[10px] text-cyan-100/60">{kpi.label}</p>
+          <p className={`text-sm font-bold tabular-nums ${kpi.color}`}>{kpi.value}</p>
+        </div>
+      ))}
     </div>
   )
 }

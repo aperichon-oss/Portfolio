@@ -113,38 +113,68 @@ function LandDots() {
   )
 }
 
-/* ---------- Animated route between two steps ---------- */
+/* ---------- Great-circle route with travelling parcels ---------- */
+function greatCircle(from: THREE.Vector3, to: THREE.Vector3, segments = 96) {
+  const a = from.clone().normalize()
+  const b = to.clone().normalize()
+  const angle = a.angleTo(b)
+  const altitude = 0.06 + 0.28 * (angle / Math.PI) // longer routes fly higher
+  const axis = new THREE.Vector3().crossVectors(a, b).normalize()
+  const pts: THREE.Vector3[] = []
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments
+    const p = a.clone().applyAxisAngle(axis, angle * t) // slerp along the sphere
+    p.multiplyScalar(RADIUS + 0.008 + altitude * Math.sin(Math.PI * t)) // always above the surface
+    pts.push(p)
+  }
+  return new THREE.CatmullRomCurve3(pts)
+}
+
+const PARCELS_PER_ROUTE = 3
+
 function Route({ from, to, delay }: { from: THREE.Vector3; to: THREE.Vector3; delay: number }) {
-  const pulseRef = useRef<THREE.Mesh>(null)
+  const parcels = useRef<(THREE.Mesh | null)[]>([])
 
   const { curve, geometry } = useMemo(() => {
-    const mid = from.clone().add(to).multiplyScalar(0.5)
-    const lift = 1 + from.distanceTo(to) * 0.45
-    mid.normalize().multiplyScalar(RADIUS * lift)
-    const c = new THREE.QuadraticBezierCurve3(from, mid, to)
-    return { curve: c, geometry: new THREE.TubeGeometry(c, 64, 0.0045, 6, false) }
+    const c = greatCircle(from, to)
+    return { curve: c, geometry: new THREE.TubeGeometry(c, 96, 0.0042, 6, false) }
   }, [from, to])
 
   useFrame(({ clock }) => {
-    if (!pulseRef.current) return
-    const t = ((clock.getElapsedTime() * 0.35 + delay) % 1 + 1) % 1
-    pulseRef.current.position.copy(curve.getPoint(t))
+    const time = clock.getElapsedTime() * 0.12 + delay
+    parcels.current.forEach((mesh, i) => {
+      if (!mesh) return
+      const t = (time + i / PARCELS_PER_ROUTE) % 1
+      const p = curve.getPointAt(t)
+      mesh.position.copy(p)
+      mesh.lookAt(curve.getPointAt(Math.min(1, t + 0.01)))
+      // fade in/out near the warehouses
+      const material = mesh.material as THREE.MeshStandardMaterial
+      material.opacity = Math.min(1, Math.min(t, 1 - t) * 8)
+    })
   })
 
   return (
     <group>
       <mesh geometry={geometry}>
-        <meshBasicMaterial color="#34d399" transparent opacity={0.55} toneMapped={false} />
+        <meshBasicMaterial color="#5eead4" transparent opacity={0.45} toneMapped={false} />
       </mesh>
-      <mesh ref={pulseRef}>
-        <sphereGeometry args={[0.016, 12, 12]} />
-        <meshBasicMaterial color="#a7f3d0" toneMapped={false} />
-      </mesh>
+      {Array.from({ length: PARCELS_PER_ROUTE }, (_, i) => (
+        <mesh
+          key={i}
+          ref={(el) => {
+            parcels.current[i] = el
+          }}
+        >
+          <boxGeometry args={[0.026, 0.02, 0.034]} />
+          <meshStandardMaterial color="#f59e0b" emissive="#b45309" emissiveIntensity={0.9} transparent toneMapped={false} />
+        </mesh>
+      ))}
     </group>
   )
 }
 
-/* ---------- Clickable step marker with label ---------- */
+/* ---------- Warehouse hub: stock column + label, all clickable ---------- */
 function StepMarker({
   step,
   active,
@@ -155,71 +185,85 @@ function StepMarker({
   onSelect: (id: number) => void
 }) {
   const ringRef = useRef<THREE.Mesh>(null)
+  const columnRef = useRef<THREE.Mesh>(null)
   const labelRef = useRef<HTMLDivElement>(null)
   const [hovered, setHovered] = useState(false)
-  const position = useMemo(() => latLonToVector(step.coordinates[1], step.coordinates[0], RADIUS + 0.01), [step])
+  const position = useMemo(() => latLonToVector(step.coordinates[1], step.coordinates[0], RADIUS + 0.004), [step])
   const normal = useMemo(() => position.clone().normalize(), [position])
   const orientation = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal), [normal])
   const worldNormal = useMemo(() => new THREE.Vector3(), [])
   const toCamera = useMemo(() => new THREE.Vector3(), [])
+  const height = 0.1 + ((step.id * 37) % 5) * 0.025 // stock level, varies per hub
 
   useFrame(({ clock, camera }) => {
     const ring = ringRef.current
     if (ring) {
       const s = 1 + ((clock.getElapsedTime() * 0.8 + step.id * 0.17) % 1) * 1.8
       ring.scale.setScalar(s)
-      const material = ring.material as THREE.MeshBasicMaterial
-      material.opacity = 1 - (s - 1) / 1.8
+      ;(ring.material as THREE.MeshBasicMaterial).opacity = 1 - (s - 1) / 1.8
     }
-    // Hide the HTML label when the marker is on the far side of the globe
-    const globe = ring?.parent?.parent // marker group -> globe group
+    if (columnRef.current) {
+      const pulse = 1 + Math.sin(clock.getElapsedTime() * 2 + step.id) * 0.06
+      columnRef.current.scale.set(1, (active || hovered ? 1.25 : 1) * pulse, 1)
+    }
+    // Hide the label when the hub is on the far side of the globe
+    const globe = ring?.parent?.parent
     if (labelRef.current && globe) {
       worldNormal.copy(normal).transformDirection(globe.matrixWorld)
       toCamera.copy(camera.position).normalize()
-      const facing = worldNormal.dot(toCamera)
-      labelRef.current.style.opacity = facing > 0.15 ? "1" : "0"
-      labelRef.current.style.pointerEvents = facing > 0.15 ? "auto" : "none"
+      labelRef.current.style.visibility = worldNormal.dot(toCamera) > 0.12 ? "visible" : "hidden"
     }
   })
 
-  const color = active ? "#10b981" : hovered ? "#67e8f9" : "#0ea5e9"
+  const color = active ? "#10b981" : hovered ? "#67e8f9" : "#22d3ee"
+  const select = (event?: { stopPropagation: () => void }) => {
+    event?.stopPropagation()
+    onSelect(step.id)
+  }
+  const hover = (on: boolean) => {
+    setHovered(on)
+    document.body.style.cursor = on ? "pointer" : ""
+  }
 
   return (
     <group position={position} quaternion={orientation}>
-      <mesh
-        onClick={(event) => {
-          event.stopPropagation()
-          onSelect(step.id)
-        }}
-        onPointerOver={(event) => {
-          event.stopPropagation()
-          setHovered(true)
-          document.body.style.cursor = "pointer"
-        }}
-        onPointerOut={() => {
-          setHovered(false)
-          document.body.style.cursor = ""
-        }}
-      >
-        <circleGeometry args={[active ? 0.045 : 0.035, 32]} />
-        <meshBasicMaterial color={color} toneMapped={false} />
+      {/* invisible, generous hit area */}
+      <mesh onClick={select} onPointerOver={(e) => { e.stopPropagation(); hover(true) }} onPointerOut={() => hover(false)}>
+        <sphereGeometry args={[0.075, 12, 12]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <mesh>
+        <circleGeometry args={[0.04, 32]} />
+        <meshBasicMaterial color={color} transparent opacity={0.9} toneMapped={false} />
       </mesh>
       <mesh ref={ringRef} position={[0, 0, 0.001]}>
-        <ringGeometry args={[0.04, 0.05, 32]} />
+        <ringGeometry args={[0.042, 0.052, 32]} />
         <meshBasicMaterial color={color} transparent toneMapped={false} />
       </mesh>
-      <Html position={[0, 0, 0.02]} center zIndexRange={[20, 0]}>
-        <div ref={labelRef} className="transition-opacity duration-200">
+      {/* stock column */}
+      <group rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh ref={columnRef} position={[0, height / 2, 0]}>
+          <cylinderGeometry args={[0.012, 0.016, height, 12]} />
+          <meshBasicMaterial color={color} transparent opacity={0.85} toneMapped={false} />
+        </mesh>
+      </group>
+      <Html position={[0, 0, height + 0.03]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
+        <div ref={labelRef}>
           <button
             type="button"
-            onClick={() => onSelect(step.id)}
-            className={`-translate-y-7 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md transition ${
+            onClick={() => select()}
+            onMouseEnter={() => hover(true)}
+            onMouseLeave={() => hover(false)}
+            style={{ pointerEvents: "auto" }}
+            className={`-translate-y-4 flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md transition hover:scale-105 ${
               active
-                ? "border-emerald-300/70 bg-emerald-500/25 text-emerald-100"
-                : "border-cyan-300/40 bg-slate-950/70 text-cyan-100 hover:border-cyan-200"
+                ? "border-emerald-300/80 bg-emerald-500/30 text-emerald-50"
+                : "border-cyan-300/50 bg-slate-950/75 text-cyan-50 hover:border-cyan-200 hover:bg-cyan-500/20"
             }`}
           >
-            <span className="mr-1 text-cyan-300">{step.id}</span>
+            <span className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${active ? "bg-emerald-400 text-slate-950" : "bg-cyan-400 text-slate-950"}`}>
+              {step.id}
+            </span>
             {step.city}
           </button>
         </div>
@@ -280,7 +324,7 @@ function Globe({ steps, selected, onSelect, onAntarctica }: SupplyGlobeProps) {
         </mesh>
         <LandDots />
         {points.slice(0, -1).map((point, i) => (
-          <Route key={i} from={point} to={points[i + 1]} delay={i * 0.18} />
+          <Route key={i} from={point} to={points[i + 1]} delay={i * 0.21} />
         ))}
         {steps.map((step) => (
           <StepMarker key={step.id} step={step} active={selected === step.id} onSelect={onSelect} />
