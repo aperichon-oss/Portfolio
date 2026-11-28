@@ -8,7 +8,7 @@ import { Footer } from "@/components/footer"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { useLanguage } from "@/lib/language-context"
-import SynapseBook from "@/components/synapse-book"
+import SynapseBook, { BookCover } from "@/components/synapse-book"
 import { assetPath } from "@/lib/asset-path"
 import { 
   Brain,
@@ -542,7 +542,6 @@ export default function SynapsePage() {
           <div className="hidden w-full md:block">
             <SynapseBook
               chapters={bookPages}
-              coverSrc={assetPath("/images/synapse/book-cover.webp")}
               language={language}
               openLabel={t("synapse.openBook")}
               closeLabel={t("synapse.closeBook")}
@@ -553,12 +552,9 @@ export default function SynapsePage() {
           <div className="flex w-full flex-col items-center md:hidden">
             {bookState !== "open" ? (
               <button type="button" onClick={() => setBookState("open")} className="flex flex-col items-center gap-6">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={assetPath("/images/synapse/book-cover.webp")}
-                  alt="Synapse"
-                  className="h-[360px] w-[260px] rounded-r-lg rounded-l-sm object-cover shadow-2xl shadow-amber-950/40"
-                />
+                <div className="relative h-[360px] w-[260px] shadow-2xl shadow-amber-950/40">
+                  <BookCover language={language} />
+                </div>
                 <span className="rounded-full border border-amber-700/40 bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 px-6 py-2.5 text-sm font-semibold text-white">
                   {t("synapse.openBook")}
                 </span>
