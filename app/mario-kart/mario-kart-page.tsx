@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useMemo } from "react"
 import dynamic from "next/dynamic"
 import { motion, AnimatePresence } from "framer-motion"
 import Image from "next/image"
@@ -44,7 +44,10 @@ export default function MarioKartPage() {
 
   const CHECKPOINT_POSITIONS = [25, 55, 85] // % of the lap, matches the 3D gates
 
-  const checkpointLabels = [t("mario.checkpoint.context"), t("mario.checkpoint.demo"), t("mario.checkpoint.presentation")]
+  const contextLabel = t("mario.checkpoint.context")
+  const demoLabel = t("mario.checkpoint.demo")
+  const presentationLabel = t("mario.checkpoint.presentation")
+  const checkpointLabels = useMemo(() => [contextLabel, demoLabel, presentationLabel], [contextLabel, demoLabel, presentationLabel])
 
   const handleProgress = useCallback((fraction: number, kmh: number) => {
     setProgress(fraction * 100)
@@ -138,7 +141,7 @@ export default function MarioKartPage() {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent" />
                     <div className="absolute bottom-[1.6%] left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-1 text-[10px] font-semibold text-white shadow-lg backdrop-blur-sm sm:text-xs">
-                      <span>{language === "fr" ? "Circuit 3D" : "3D circuit"}</span>
+                      <span>{language === "fr" ? "New York · circuit 3D" : "New York · 3D circuit"}</span>
                       <span className="mx-3 text-white/45">|</span>
                       <span>{language === "fr" ? "Pilote ton kart" : "Drive your kart"}</span>
                     </div>
@@ -183,7 +186,6 @@ export default function MarioKartPage() {
                     <span>{language === "fr" ? "↑ / Z : accélérer" : "↑ / W: throttle"}</span>
                     <span>{language === "fr" ? "↓ / S : freiner" : "↓ / S: brake"}</span>
                     <span>{language === "fr" ? "← → / Q D : tourner" : "← → / A D: steer"}</span>
-                    <span>{language === "fr" ? "R : revenir sur la piste" : "R: back on track"}</span>
                   </div>
                 </div>
               </motion.div>
@@ -340,8 +342,8 @@ export default function MarioKartPage() {
               <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
                 <p><strong>{language === "fr" ? "Stack/imports :" : "Stack/imports:"}</strong> {language === "fr" ? "le circuit est en Three.js (`@react-three/fiber`, `drei`), chargé avec `next/dynamic` sans SSR; le kart et la pilote sont modélisés en primitives 3D." : "the circuit uses Three.js (`@react-three/fiber`, `drei`), loaded with `next/dynamic` without SSR; the kart and driver are modelled from 3D primitives."}</p>
                 <p><strong>{language === "fr" ? "États clés :" : "Key states:"}</strong> {language === "fr" ? "la position, le cap et la vitesse du kart vivent dans un `useRef` mis à jour dans `useFrame` (sans re-render); la page ne reçoit que la progression, la vitesse et les checkpoints." : "kart position, heading and speed live in a `useRef` updated inside `useFrame` (no re-render); the page only receives progress, speed and checkpoints."}</p>
-                <p><strong>{language === "fr" ? "Interaction :" : "Interaction:"}</strong> {language === "fr" ? "le circuit est une courbe Catmull-Rom fermée; la progression du tour vient du point de la courbe le plus proche du kart, ce qui déclenche les portiques dans l'ordre." : "the track is a closed Catmull-Rom curve; lap progress comes from the curve point nearest to the kart, which triggers the gates in order."}</p>
-                <p><strong>{language === "fr" ? "Astuce :" : "Main trick:"}</strong> {language === "fr" ? "les cubes cyan sont les « records scrapés » à collecter; hors piste, la vitesse max chute, et la caméra élargit son champ avec la vitesse." : "cyan cubes are the “scraped records” to collect; off-road the top speed drops, and the camera widens its field of view with speed."}</p>
+                <p><strong>{language === "fr" ? "Interaction :" : "Interaction:"}</strong> {language === "fr" ? "un circuit façon Manhattan (courbe Catmull-Rom fermée) bordé de gratte-ciel générés procéduralement : fenêtres en texture canvas répétée via les UV, châteaux d'eau, taxis, lampadaires." : "a Manhattan-style circuit (closed Catmull-Rom curve) lined with procedurally generated skyscrapers: canvas window textures repeated through UVs, water towers, taxis, street lamps."}</p>
+                <p><strong>{language === "fr" ? "Astuce :" : "Main trick:"}</strong> {language === "fr" ? "les écrans géants affichent les vrais records mondiaux 150cc (mkwrs.com, relevés le 29/11/2026), redessinés en canvas toutes les 3,5 s; la conduite assistée oriente le kart vers la route à venir." : "the giant screens show the real 150cc world records (mkwrs.com, read on 2026-11-29), redrawn on canvas every 3.5 s; driving assist steers the kart towards the road ahead."}</p>
               </div>
             </motion.div>
           </motion.div>
