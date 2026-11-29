@@ -8,7 +8,13 @@ import { Footer } from "@/components/footer"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { useLanguage } from "@/lib/language-context"
-import SynapseBook, { BookCover } from "@/components/synapse-book"
+import dynamic from "next/dynamic"
+import SynapseBook from "@/components/synapse-book"
+
+const LibraryScene = dynamic(() => import("@/components/three/library-scene"), {
+  ssr: false,
+  loading: () => <div className="flex h-full items-center justify-center bg-[#2a1d14] text-sm text-amber-200/70">Chargement de la bibliothèque…</div>,
+})
 import { assetPath } from "@/lib/asset-path"
 import { 
   Brain,
@@ -534,73 +540,92 @@ export default function SynapsePage() {
         </div>
       </section>
 
-      {/* 3D Book Section */}
+      {/* 3D library: the book waits on the desk */}
       <section className="relative z-10 px-4 pb-12">
-        <div className="max-w-6xl mx-auto flex flex-col items-center justify-center min-h-[550px]">
-          
-          {/* Desktop: real 3D book with draggable pages */}
-          <div className="hidden w-full md:block">
-            <SynapseBook
-              chapters={bookPages}
-              language={language}
-              openLabel={t("synapse.openBook")}
-              closeLabel={t("synapse.closeBook")}
-            />
-          </div>
+        <div className="relative mx-auto h-[78vh] min-h-[540px] max-w-6xl overflow-hidden rounded-3xl border border-amber-700/30 shadow-2xl shadow-amber-950/40">
+          <LibraryScene
+            opened={bookState === "open"}
+            onOpenBook={() => setBookState("open")}
+            hintLabel={language === "fr" ? "Ouvrir le livre" : "Open the book"}
+          />
 
-          {/* Mobile: readable card version */}
-          <div className="flex w-full flex-col items-center md:hidden">
-            {bookState !== "open" ? (
-              <button type="button" onClick={() => setBookState("open")} className="flex flex-col items-center gap-6">
-                <div className="relative h-[360px] w-[260px] shadow-2xl shadow-amber-950/40">
-                  <BookCover language={language} />
+          {bookState !== "open" && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 1.2 }}
+              className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center"
+            >
+              <span className="rounded-full border border-amber-300/40 bg-amber-950/75 px-5 py-2 text-sm font-medium text-amber-100 backdrop-blur">
+                {language === "fr" ? "Clique sur le livre posé sur le bureau" : "Click the book lying on the desk"}
+              </span>
+            </motion.div>
+          )}
+
+          <AnimatePresence>
+            {bookState === "open" && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ delay: 0.6, duration: 0.5 }}
+                className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-[radial-gradient(ellipse_at_center,rgba(30,15,5,0.35),rgba(20,10,3,0.75))] p-3"
+              >
+                {/* Desktop: the book opens on the desk */}
+                <div className="hidden w-full md:block">
+                  <SynapseBook
+                    chapters={bookPages}
+                    language={language}
+                    openLabel={t("synapse.openBook")}
+                    closeLabel={t("synapse.closeBook")}
+                    autoOpen
+                    onClose={closeBook}
+                  />
                 </div>
-                <span className="rounded-full border border-amber-700/40 bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 px-6 py-2.5 text-sm font-semibold text-white">
-                  {t("synapse.openBook")}
-                </span>
-              </button>
-            ) : (
-              <>
-                <div className="w-full max-w-xl rounded-2xl border border-amber-800/20 bg-[#f5e0b8] p-5 shadow-2xl shadow-amber-950/25">
-                  <div className="rounded-xl border border-amber-800/20 bg-[radial-gradient(circle_at_50%_0%,rgba(255,248,220,0.9),rgba(245,224,184,0.96))] p-4">
-                    <h3 className="mb-1 text-2xl font-bold leading-tight text-amber-900">{bookPages[currentPage].title}</h3>
-                    <p className="mb-4 text-sm leading-tight text-amber-700/75">{bookPages[currentPage].subtitle}</p>
-                    <div className="min-h-[360px] text-amber-900">{bookPages[currentPage].content}</div>
+
+                {/* Mobile: readable card version */}
+                <div className="flex w-full flex-col items-center py-4 md:hidden">
+                  <div className="w-full max-w-xl rounded-2xl border border-amber-800/20 bg-[#f5e0b8] p-5 shadow-2xl shadow-amber-950/25">
+                    <div className="rounded-xl border border-amber-800/20 bg-[radial-gradient(circle_at_50%_0%,rgba(255,248,220,0.9),rgba(245,224,184,0.96))] p-4">
+                      <h3 className="mb-1 text-2xl font-bold leading-tight text-amber-900">{bookPages[currentPage].title}</h3>
+                      <p className="mb-4 text-sm leading-tight text-amber-700/75">{bookPages[currentPage].subtitle}</p>
+                      <div className="min-h-[320px] text-amber-900">{bookPages[currentPage].content}</div>
+                    </div>
                   </div>
-                </div>
-                <div className="mt-6 flex items-center gap-4">
+                  <div className="mt-5 flex items-center gap-4">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setCurrentPage((page) => Math.max(0, page - 1))}
+                      disabled={currentPage === 0}
+                      className="rounded-full border border-amber-700/40 bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 text-white disabled:opacity-40"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </Button>
+                    <span className="text-sm text-amber-100/90">
+                      {currentPage + 1} / {bookPages.length}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setCurrentPage((page) => Math.min(bookPages.length - 1, page + 1))}
+                      disabled={currentPage === bookPages.length - 1}
+                      className="rounded-full border border-amber-700/40 bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 text-white disabled:opacity-40"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </Button>
+                  </div>
                   <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => setCurrentPage((page) => Math.max(0, page - 1))}
-                    disabled={currentPage === 0}
-                    className="rounded-full bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 text-white border border-amber-700/40 disabled:opacity-40"
+                    variant="ghost"
+                    onClick={closeBook}
+                    className="mt-4 border border-amber-700/40 bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 text-white"
                   >
-                    <ChevronLeft className="w-5 h-5" />
-                  </Button>
-                  <span className="text-sm text-amber-200/80">
-                    {currentPage + 1} / {bookPages.length}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => setCurrentPage((page) => Math.min(bookPages.length - 1, page + 1))}
-                    disabled={currentPage === bookPages.length - 1}
-                    className="rounded-full bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 text-white border border-amber-700/40 disabled:opacity-40"
-                  >
-                    <ChevronRight className="w-5 h-5" />
+                    {t("synapse.closeBook")}
                   </Button>
                 </div>
-                <Button
-                  variant="ghost"
-                  onClick={closeBook}
-                  className="mt-4 bg-gradient-to-r from-amber-900 via-yellow-800 to-amber-500 text-white border border-amber-700/40"
-                >
-                  {t("synapse.closeBook")}
-                </Button>
-              </>
+              </motion.div>
             )}
-          </div>
+          </AnimatePresence>
         </div>
       </section>
 
