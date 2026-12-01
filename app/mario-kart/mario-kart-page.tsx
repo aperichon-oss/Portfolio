@@ -12,53 +12,62 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { useLanguage } from "@/lib/language-context"
 import { assetPath } from "@/lib/asset-path"
-import { 
-  ArrowLeft, 
-  ChevronRight, 
-  Play, 
+import {
+  ArrowLeft,
+  ChevronRight,
+  Play,
   ExternalLink,
   FileSpreadsheet,
   Github,
   RotateCcw,
-  Keyboard
+  Keyboard,
+  Timer,
+  Flag,
 } from "lucide-react"
-import marioTrack from "@/public/images/mario-track.webp"
-import marioKartCharacter from "@/public/images/mario-kart-character-cropped.webp"
+import { CHECKPOINTS, CHECKPOINT_FRACTIONS, DISTRICT_AT, LAP_METRES, METRES, SAMPLES, formatLapTime } from "./circuit"
+import { WORLD_RECORDS } from "./records"
 
 const KartRace = dynamic(() => import("@/components/three/kart-race"), {
   ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center bg-sky-300/20 text-sm text-white/70">Chargement du circuit…</div>,
+  loading: () => <div className="flex h-full items-center justify-center bg-[#0b0d26] text-sm text-white/70">Chargement de New York…</div>,
 })
+
+const NY_RECORD = WORLD_RECORDS.find((r) => r.track.includes("New York"))!
+const CP_DOTS = ["bg-[#ff3b6b]", "bg-[#ffd23f]", "bg-[#3dffa8]"]
 
 export default function MarioKartPage() {
   const { t, language } = useLanguage()
+  const fr = language === "fr"
   const [raceStarted, setRaceStarted] = useState(false)
-  const [progress, setProgress] = useState(0) // 0-100 horizontal progress
+  const [progress, setProgress] = useState(0)
   const [currentCheckpoint, setCurrentCheckpoint] = useState(-1)
   const [showContent, setShowContent] = useState(false)
   const [raceComplete, setRaceComplete] = useState(false)
   const [showEasterEgg, setShowEasterEgg] = useState(false)
   const [speed, setSpeed] = useState(0)
+  const [lapTime, setLapTime] = useState(0)
   const [cubes, setCubes] = useState({ collected: 0, total: 24 })
   const [raceId, setRaceId] = useState(0)
-
-  const CHECKPOINT_POSITIONS = [25, 55, 85] // % of the lap, matches the 3D gates
 
   const contextLabel = t("mario.checkpoint.context")
   const demoLabel = t("mario.checkpoint.demo")
   const presentationLabel = t("mario.checkpoint.presentation")
   const checkpointLabels = useMemo(() => [contextLabel, demoLabel, presentationLabel], [contextLabel, demoLabel, presentationLabel])
 
-  const handleProgress = useCallback((fraction: number, kmh: number) => {
+  const handleProgress = useCallback((fraction: number, kmh: number, time: number) => {
     setProgress(fraction * 100)
     setSpeed(kmh)
+    setLapTime(time)
   }, [])
   const handleCollect = useCallback((collected: number, total: number) => setCubes({ collected, total }), [])
   const handleCheckpoint = useCallback((index: number) => {
     setCurrentCheckpoint(index)
     setShowContent(true)
   }, [])
-  const handleFinish = useCallback(() => setRaceComplete(true), [])
+  const handleFinish = useCallback((time: number) => {
+    setLapTime(time)
+    setRaceComplete(true)
+  }, [])
 
   const startRace = () => {
     setRaceStarted(true)
@@ -66,12 +75,10 @@ export default function MarioKartPage() {
     setCurrentCheckpoint(-1)
     setShowContent(false)
     setCubes({ collected: 0, total: 24 })
-    setRaceId((id) => id + 1)
+    setLapTime(0)
   }
 
-  const continueRace = () => {
-    setShowContent(false)
-  }
+  const continueRace = () => setShowContent(false)
 
   const restartRace = () => {
     setRaceStarted(false)
@@ -79,20 +86,31 @@ export default function MarioKartPage() {
     setCurrentCheckpoint(-1)
     setShowContent(false)
     setRaceComplete(false)
+    setRaceId((id) => id + 1)
   }
+
+  // HUD: where am I, what is next and how far (real metres along the streets)
+  const sample = Math.min(SAMPLES - 1, Math.floor((progress / 100) * SAMPLES))
+  const district = DISTRICT_AT[sample]
+  const nextIndex = currentCheckpoint + 1
+  const nextTarget = nextIndex < CHECKPOINTS.length ? CHECKPOINTS[nextIndex].index : SAMPLES
+  const metresLeft = Math.max(0, Math.round((METRES[nextTarget] - METRES[sample]) / 10) * 10)
+  const nextName = nextIndex < CHECKPOINTS.length ? `${nextIndex + 1} · ${checkpointLabels[nextIndex]}` : fr ? "Arrivée" : "Finish"
+  const nextPlace = nextIndex < CHECKPOINTS.length ? CHECKPOINTS[nextIndex].place : "United Nations · 1 Av"
+  const beatRecord = lapTime > 0 && lapTime < 81.472
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <Header />
-      
+
       <main className="flex-1 pt-20">
         {/* Hero Section */}
         <section className="relative py-6 md:py-8">
           <div className="absolute inset-0 bg-gradient-to-b from-mario-red/10 via-transparent to-transparent" />
-          
+
           <div className="container mx-auto px-4 relative z-10">
-            <Link 
-              href="/" 
+            <Link
+              href="/"
               className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-4"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -100,10 +118,10 @@ export default function MarioKartPage() {
             </Link>
 
             <div className="flex items-center gap-4 mb-3">
-              <Image 
-                src={assetPath("/images/mario-icon.webp")} 
-                alt="Mario" 
-                width={40} 
+              <Image
+                src={assetPath("/images/mario-icon.webp")}
+                alt="Mario"
+                width={40}
                 height={40}
                 className="w-10 h-10 object-contain"
               />
@@ -121,197 +139,200 @@ export default function MarioKartPage() {
 
         {/* Game Section */}
         <section className="container mx-auto px-4 pb-12">
-          {/* Start Screen */}
-          <AnimatePresence>
-            {!raceStarted && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="flex flex-col items-center justify-center py-12"
-              >
-                {/* Mario Kart Preview */}
-                <div className="relative mb-8 w-full max-w-4xl">
-                  <div className="relative overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
-                    <Image
-                      src={marioTrack}
-                      alt="Mario Kart track preview"
-                      priority
-                      className="block h-auto w-full"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent" />
-                    <div className="absolute bottom-[1.6%] left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-1 text-[10px] font-semibold text-white shadow-lg backdrop-blur-sm sm:text-xs">
-                      <span>{language === "fr" ? "New York · circuit 3D" : "New York · 3D circuit"}</span>
-                      <span className="mx-3 text-white/45">|</span>
-                      <span>{language === "fr" ? "Pilote ton kart" : "Drive your kart"}</span>
-                    </div>
-                    <motion.div
-                      className="absolute left-[3%] top-[74%] w-24 -translate-y-1/2 drop-shadow-[0_6px_7px_rgba(0,0,0,0.45)] sm:w-32"
-                      animate={{ x: [0, 8, 0], y: [0, -2, 0] }}
-                      transition={{ duration: 1.2, repeat: Infinity }}
-                    >
-                      <Image
-                        src={marioKartCharacter}
-                        alt="Mario in his kart"
-                        className="h-auto w-full"
-                      />
+          {raceStarted && !raceComplete && (
+            <div className="mb-4">
+              <div className="flex justify-between text-sm text-muted-foreground mb-2">
+                <span>{fr ? "Départ · ONU" : "Start · UN"}</span>
+                <span>{Math.round(progress)}%</span>
+                <span>{fr ? "Arrivée" : "Finish"}</span>
+              </div>
+              <div className="h-3 bg-muted rounded-full relative">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#ff3b6b] via-[#ffd23f] to-[#3dffa8]"
+                  style={{ width: `${progress}%` }}
+                />
+                {CHECKPOINT_FRACTIONS.map((f, i) => (
+                  <div
+                    key={i}
+                    className={`absolute top-1/2 h-4 w-4 rounded-full border-2 transition-colors ${
+                      currentCheckpoint >= i ? `${CP_DOTS[i]} border-white` : "bg-muted border-muted-foreground"
+                    }`}
+                    style={{ left: `${f * 100}%`, transform: "translate(-50%, -50%)" }}
+                  >
+                    <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs whitespace-nowrap text-muted-foreground">
+                      {checkpointLabels[i]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!raceComplete ? (
+            <div className={`relative h-[min(74vh,660px)] min-h-[440px] overflow-hidden rounded-2xl border border-white/10 bg-[#0b0d26] shadow-2xl ${raceStarted ? "mt-8" : ""}`}>
+              <KartRace
+                key={raceId}
+                mode={raceStarted ? "race" : "attract"}
+                paused={showContent}
+                checkpointLabels={checkpointLabels}
+                onProgress={handleProgress}
+                onCollect={handleCollect}
+                onCheckpoint={handleCheckpoint}
+                onFinish={handleFinish}
+              />
+
+              {/* Start screen, over the live scene */}
+              <AnimatePresence>
+                {!raceStarted && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="absolute inset-0 flex flex-col justify-between bg-[linear-gradient(180deg,rgba(8,7,26,0.82)_0%,rgba(8,7,26,0.1)_38%,rgba(8,7,26,0.1)_62%,rgba(8,7,26,0.85)_100%)] p-5 md:p-8"
+                  >
+                    <div className="max-w-xl">
+                      <div className="mb-3 inline-flex items-center gap-2 rounded-md bg-[#0b6b3a] px-2.5 py-1 text-[11px] font-bold tracking-wide text-white ring-2 ring-white/80">
+                        1 Av → E 42 St → Times Sq → Central Park S
+                      </div>
+                      <h2 className="text-4xl font-black uppercase leading-[0.95] tracking-tight text-white drop-shadow-[0_0_18px_rgba(255,47,180,0.7)] md:text-6xl">
+                        New York
+                        <br />
+                        <span className="text-[#ffd23f] drop-shadow-[0_0_18px_rgba(255,210,63,0.6)]">Night Run</span>
+                      </h2>
+                      <p className="mt-3 max-w-md text-sm text-white/85 md:text-base">
+                        {fr
+                          ? `Un tour de ${(LAP_METRES / 1000).toFixed(1).replace(".", ",")} km dans Midtown, de nuit. Ramasse les records du monde scrapés et passe les 3 étapes du projet.`
+                          : `A ${(LAP_METRES / 1000).toFixed(1)} km night lap of Midtown. Grab the scraped world records and pass the 3 project stages.`}
+                      </p>
                       <button
                         type="button"
-                        aria-label="Mario Kart insight"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          setShowEasterEgg(true)
-                        }}
-                        className="absolute inset-0 cursor-default opacity-0"
-                      />
-                    </motion.div>
-                  </div>
-                </div>
-                
-                <Button
-                  size="lg"
-                  onClick={startRace}
-                  className="bg-mario-red hover:bg-mario-red/90 text-white text-lg px-8 py-6 rounded-full shadow-lg shadow-mario-red/30"
-                >
-                  <Play className="w-5 h-5 mr-2" />
-                  {t("mario.startRace")}
-                </Button>
-
-                <div className="mt-6 flex flex-col items-center gap-2 text-muted-foreground">
-                  <div className="flex items-center gap-2">
-                    <Keyboard className="w-4 h-4" />
-                    <span className="text-sm">{t("mario.controls")}</span>
-                  </div>
-                  <div className="flex items-center gap-4 text-xs">
-                    <span>{language === "fr" ? "↑ / Z : accélérer" : "↑ / W: throttle"}</span>
-                    <span>{language === "fr" ? "↓ / S : freiner" : "↓ / S: brake"}</span>
-                    <span>{language === "fr" ? "← → / Q D : tourner" : "← → / A D: steer"}</span>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Racing View */}
-          {raceStarted && (
-            <div className="relative">
-              {/* Progress bar with checkpoints */}
-              <div className="mb-4">
-                <div className="flex justify-between text-sm text-muted-foreground mb-2">
-                  <span>{language === "fr" ? "Départ" : "Start"}</span>
-                  <span>{Math.round(progress)}%</span>
-                  <span>{language === "fr" ? "Arrivée" : "Finish"}</span>
-                </div>
-                <div className="h-3 bg-muted rounded-full overflow-hidden relative">
-                  <motion.div
-                    className="h-full bg-gradient-to-r from-mario-red via-mario-yellow to-mario-green"
-                    style={{ width: `${progress}%` }}
-                  />
-                  {/* Checkpoint markers */}
-                  {CHECKPOINT_POSITIONS.map((pos, i) => (
-                    <div
-                      key={i}
-                      className={`absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 transition-colors ${
-                        progress >= pos 
-                          ? "bg-mario-green border-white" 
-                          : "bg-muted border-muted-foreground"
-                      }`}
-                      style={{ left: `${pos}%`, transform: "translate(-50%, -50%)" }}
-                    >
-                      <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs whitespace-nowrap">
-                        {i === 0 ? t("mario.checkpoint.context") : i === 1 ? t("mario.checkpoint.demo") : t("mario.checkpoint.presentation")}
-                      </span>
+                        onClick={() => setShowEasterEgg(true)}
+                        className="mt-3 inline-flex cursor-default items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white/90 backdrop-blur"
+                      >
+                        <span className="h-2 w-2 rounded-full bg-[#4df3ff] shadow-[0_0_8px_#4df3ff]" />
+                        {fr ? "Pilote : Scrapy, robot scrapeur" : "Driver: Scrapy, the scraping robot"}
+                      </button>
                     </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* 3D circuit */}
-              {!raceComplete && (
-                <div className="relative mt-8 h-[min(72vh,640px)] overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
-                  <KartRace
-                    key={raceId}
-                    paused={showContent}
-                    checkpointLabels={checkpointLabels}
-                    onProgress={handleProgress}
-                    onCollect={handleCollect}
-                    onCheckpoint={handleCheckpoint}
-                    onFinish={handleFinish}
-                  />
+                    <div className="flex flex-col items-center gap-3">
+                      <Button
+                        size="lg"
+                        onClick={startRace}
+                        className="rounded-full bg-[#ffd23f] px-8 py-6 text-lg font-black text-[#14122a] shadow-[0_0_30px_rgba(255,210,63,0.45)] hover:bg-[#ffe27a]"
+                      >
+                        <Play className="mr-2 h-5 w-5" />
+                        {t("mario.startRace")}
+                      </Button>
+                      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-white/75">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Keyboard className="h-3.5 w-3.5" />
+                          {fr ? "↑ / Z accélérer" : "↑ / W throttle"}
+                        </span>
+                        <span>{fr ? "↓ / S freiner" : "↓ / S brake"}</span>
+                        <span>{fr ? "← → / Q D tourner" : "← → / A D steer"}</span>
+                        <span>{fr ? "conduite assistée incluse" : "driving assist included"}</span>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-                  {/* HUD */}
+              {/* HUD */}
+              {raceStarted && (
+                <>
                   <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-2 text-white">
                     <div className="rounded-xl bg-black/45 px-3 py-2 backdrop-blur">
                       <span className="text-2xl font-black tabular-nums">{speed}</span>
                       <span className="ml-1 text-xs font-semibold text-white/70">km/h</span>
                     </div>
+                    <div className="flex items-center gap-1.5 rounded-xl bg-black/45 px-3 py-2 text-sm font-bold tabular-nums backdrop-blur">
+                      <Timer className="h-3.5 w-3.5 text-white/70" />
+                      {formatLapTime(lapTime)}
+                    </div>
                     <div className="rounded-xl bg-black/45 px-3 py-2 text-xs font-semibold backdrop-blur">
                       <span className="mr-1 inline-block h-2.5 w-2.5 rotate-45 bg-cyan-300" />
-                      {language === "fr" ? "Records scrapés" : "Records scraped"} :{" "}
-                      <span className="tabular-nums">{cubes.collected}/{cubes.total}</span>
+                      {fr ? "Records scrapés" : "Records scraped"} : <span className="tabular-nums">{cubes.collected}/{cubes.total}</span>
                     </div>
                   </div>
-                  <div className="pointer-events-none absolute right-3 top-3 hidden rounded-xl bg-black/45 px-3 py-2 text-xs text-white/85 backdrop-blur md:block">
-                    {language === "fr" ? "↑ accélérer · ↓ freiner · ← → tourner" : "↑ throttle · ↓ brake · ← → steer"}
+                  <div className="pointer-events-none absolute left-1/2 top-3 hidden -translate-x-1/2 rounded-md bg-[#0b6b3a] px-3 py-1 text-xs font-bold text-white ring-2 ring-white/80 sm:block">
+                    {district}
                   </div>
-
-                  {/* Checkpoint content */}
-                  <AnimatePresence>
-                    {showContent && (
-                      <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="absolute inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/40 p-3 backdrop-blur-sm sm:p-6"
-                      >
-                        <motion.div initial={{ y: 30, scale: 0.97 }} animate={{ y: 0, scale: 1 }} exit={{ y: 20 }} className="w-full max-w-3xl">
-                          {currentCheckpoint === 0 && <ContextContent t={t} onContinue={continueRace} />}
-                          {currentCheckpoint === 1 && <DemoContent t={t} onContinue={continueRace} />}
-                          {currentCheckpoint === 2 && <PresentationContent t={t} onContinue={continueRace} />}
-                        </motion.div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                  <div className="pointer-events-none absolute right-3 top-3 rounded-xl bg-black/45 px-3 py-2 text-right text-white backdrop-blur">
+                    <div className="flex items-center justify-end gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/65">
+                      <Flag className="h-3 w-3" />
+                      {fr ? "Prochaine étape" : "Next stop"}
+                    </div>
+                    <div className="text-sm font-black">{nextName}</div>
+                    <div className="text-xs text-white/75">
+                      {nextPlace} · <span className="tabular-nums">{metresLeft} m</span>
+                    </div>
+                  </div>
+                </>
               )}
 
-              {/* Race Complete */}
-              {raceComplete && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="text-center py-12"
-                >
-                  <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-mario-green/20 mb-6">
-                    <Image 
-                      src={assetPath("/images/mario-icon.webp")} 
-                      alt="Mario" 
-                      width={48} 
-                      height={48}
-                      className="w-12 h-12 object-contain"
-                    />
-                  </div>
-                  <h2 className="text-2xl font-bold text-foreground mb-2">{t("mario.raceComplete")}</h2>
-                  <p className="text-muted-foreground mb-6">{t("mario.raceCompleteDesc")}</p>
-                  <div className="flex flex-col gap-3 justify-center sm:flex-row">
-                    <Button
-                      onClick={restartRace}
-                      variant="outline"
-                      className="w-full sm:w-auto"
-                    >
-                      <RotateCcw className="w-4 h-4 mr-2" />
-                      {t("mario.replay")}
-                    </Button>
-                    <Button asChild className="w-full bg-mario-red hover:bg-mario-red/90 text-white sm:w-auto">
-                      <a href="https://github.com/aperichon-oss/Projet-Mario-Kart" target="_blank" rel="noopener noreferrer">
-                        <Github className="w-4 h-4 mr-2" />
-                        {t("mario.viewGithub")}
-                      </a>
-                    </Button>
-                  </div>
-                </motion.div>
-              )}
+              {/* Checkpoint content */}
+              <AnimatePresence>
+                {showContent && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="absolute inset-0 z-10 flex items-start justify-center overflow-y-auto bg-black/40 p-3 backdrop-blur-sm sm:p-6"
+                  >
+                    <motion.div initial={{ y: 30, scale: 0.97 }} animate={{ y: 0, scale: 1 }} exit={{ y: 20 }} className="w-full max-w-3xl">
+                      {currentCheckpoint === 0 && <ContextContent t={t} onContinue={continueRace} />}
+                      {currentCheckpoint === 1 && <DemoContent t={t} onContinue={continueRace} />}
+                      {currentCheckpoint === 2 && <PresentationContent t={t} onContinue={continueRace} />}
+                    </motion.div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
+          ) : (
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="mx-auto max-w-xl py-10 text-center">
+              <div className="mb-5 inline-flex h-20 w-20 items-center justify-center rounded-full bg-[#ffd23f]/20">
+                <Flag className="h-9 w-9 text-[#ffd23f]" />
+              </div>
+              <h2 className="mb-2 text-2xl font-bold text-foreground">{t("mario.raceComplete")}</h2>
+              <p className="mb-6 text-muted-foreground">{t("mario.raceCompleteDesc")}</p>
+              <div className="mb-6 grid gap-3 text-left sm:grid-cols-2">
+                <div className="rounded-2xl border border-border bg-card p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{fr ? "Ton tour" : "Your lap"}</div>
+                  <div className="text-3xl font-black tabular-nums text-foreground">{formatLapTime(lapTime)}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {fr ? "Records scrapés" : "Records scraped"} : {cubes.collected}/{cubes.total}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-border bg-card p-4">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {fr ? "Record du monde · Tour New York Minute" : "World record · Tour New York Minute"}
+                  </div>
+                  <div className="text-3xl font-black tabular-nums text-foreground">{NY_RECORD.time}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {NY_RECORD.player} ({NY_RECORD.nation}) · MK8 Deluxe 150cc · mkwrs.com
+                  </div>
+                </div>
+              </div>
+              {beatRecord && (
+                <p className="mb-6 text-sm text-muted-foreground">
+                  {fr
+                    ? "Plus rapide que le record du monde… bon, sans objets ni adversaires, et en conduite assistée."
+                    : "Faster than the world record… well, with no items, no rivals and driving assist."}
+                </p>
+              )}
+              <div className="flex flex-col justify-center gap-3 sm:flex-row">
+                <Button onClick={restartRace} variant="outline" className="w-full sm:w-auto">
+                  <RotateCcw className="mr-2 h-4 w-4" />
+                  {t("mario.replay")}
+                </Button>
+                <Button asChild className="w-full bg-mario-red text-white hover:bg-mario-red/90 sm:w-auto">
+                  <a href="https://github.com/aperichon-oss/Projet-Mario-Kart" target="_blank" rel="noopener noreferrer">
+                    <Github className="mr-2 h-4 w-4" />
+                    {t("mario.viewGithub")}
+                  </a>
+                </Button>
+              </div>
+            </motion.div>
           )}
         </section>
       </main>
@@ -340,9 +361,9 @@ export default function MarioKartPage() {
                 />
               <h3 className="mb-2 text-lg font-bold text-foreground">Easter egg - Mario Kart</h3>
               <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
-                <p><strong>{language === "fr" ? "Stack/imports :" : "Stack/imports:"}</strong> {language === "fr" ? "le circuit est en Three.js (`@react-three/fiber`, `drei`), chargé avec `next/dynamic` sans SSR; le kart et la pilote sont modélisés en primitives 3D." : "the circuit uses Three.js (`@react-three/fiber`, `drei`), loaded with `next/dynamic` without SSR; the kart and driver are modelled from 3D primitives."}</p>
+                <p><strong>{language === "fr" ? "Stack/imports :" : "Stack/imports:"}</strong> {language === "fr" ? "le circuit est en Three.js (`@react-three/fiber`, `drei`), chargé avec `next/dynamic` sans SSR; le kart-taxi et son pilote, Scrapy le robot scrapeur, sont modélisés en primitives 3D." : "the circuit uses Three.js (`@react-three/fiber`, `drei`), loaded with `next/dynamic` without SSR; the taxi kart and its driver, Scrapy the scraping robot, are modelled from 3D primitives."}</p>
                 <p><strong>{language === "fr" ? "États clés :" : "Key states:"}</strong> {language === "fr" ? "la position, le cap et la vitesse du kart vivent dans un `useRef` mis à jour dans `useFrame` (sans re-render); la page ne reçoit que la progression, la vitesse et les checkpoints." : "kart position, heading and speed live in a `useRef` updated inside `useFrame` (no re-render); the page only receives progress, speed and checkpoints."}</p>
-                <p><strong>{language === "fr" ? "Interaction :" : "Interaction:"}</strong> {language === "fr" ? "un circuit façon Manhattan (courbe Catmull-Rom fermée) bordé de gratte-ciel générés procéduralement : fenêtres en texture canvas répétée via les UV, châteaux d'eau, taxis, lampadaires." : "a Manhattan-style circuit (closed Catmull-Rom curve) lined with procedurally generated skyscrapers: canvas window textures repeated through UVs, water towers, taxis, street lamps."}</p>
+                <p><strong>{language === "fr" ? "Interaction :" : "Interaction:"}</strong> {language === "fr" ? "le tracé suit les vraies rues de Midtown (42nd St, Times Square, Central Park South, 1st Av) sur la grille réelle de Manhattan; ~1 500 immeubles générés sur les vrais blocs puis fusionnés en quelques draw calls, plus les monuments (Chrysler, Grand Central, The Plaza, ONU…)." : "the route follows real Midtown streets (42nd St, Times Square, Central Park South, 1st Av) on the actual Manhattan grid; ~1,500 buildings generated on the real blocks and merged into a few draw calls, plus landmarks (Chrysler, Grand Central, The Plaza, the UN…)."}</p>
                 <p><strong>{language === "fr" ? "Astuce :" : "Main trick:"}</strong> {language === "fr" ? "les écrans géants affichent les vrais records mondiaux 150cc (mkwrs.com, relevés le 29/11/2026), redessinés en canvas toutes les 3,5 s; la conduite assistée oriente le kart vers la route à venir." : "the giant screens show the real 150cc world records (mkwrs.com, read on 2026-11-29), redrawn on canvas every 3.5 s; driving assist steers the kart towards the road ahead."}</p>
               </div>
             </motion.div>

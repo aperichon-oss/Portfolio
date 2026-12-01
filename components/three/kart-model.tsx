@@ -1,57 +1,102 @@
 "use client"
 
-/* The kart and its driver: an original design built from 3D primitives,
-   inspired by the portfolio illustration (raspberry body, cream stripes,
-   gold star, long brown hair, grey blazer). */
+/* The kart and its driver: "Scrapy", a little scraping robot (it collects the
+   world records), driving a yellow cab-styled kart. Original design built
+   from 3D primitives. */
 
 import { useMemo, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
+import { RoundedBox } from "@react-three/drei"
 import * as THREE from "three"
+import { canvasTexture, checkerTexture } from "./nyc/textures"
 
-function starShape() {
-  const shape = new THREE.Shape()
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? 0.32 : 0.14
-    const a = (i / 10) * Math.PI * 2 + Math.PI / 2
-    const x = Math.cos(a) * r
-    const y = Math.sin(a) * r
-    if (i === 0) shape.moveTo(x, y)
-    else shape.lineTo(x, y)
-  }
-  shape.closePath()
-  return shape
-}
+const YELLOW = "#f7c21a"
+const WHITE = "#eef1fb"
+const CYAN = "#4df3ff"
 
 export function Kart({ steer, wheelSpin, lean }: { steer: React.RefObject<number>; wheelSpin: React.RefObject<number>; lean: React.RefObject<number> }) {
   const body = useRef<THREE.Group>(null)
   const frontWheels = useRef<(THREE.Group | null)[]>([])
   const wheels = useRef<(THREE.Mesh | null)[]>([])
-  const hair = useRef<THREE.Mesh>(null)
-  const star = useMemo(() => new THREE.ExtrudeGeometry(starShape(), { depth: 0.05, bevelEnabled: false }), [])
+  const eyes = useRef<THREE.Group>(null)
+  const antenna = useRef<THREE.MeshBasicMaterial>(null)
+  const scarf = useRef<THREE.Group>(null)
+  const head = useRef<THREE.Group>(null)
 
-  useFrame(({ clock }) => {
-    frontWheels.current.forEach((g) => g && (g.rotation.y = (steer.current ?? 0) * 0.45))
+  const checker = useMemo(() => checkerTexture(18, 2), [])
+  const roofSign = useMemo(
+    () =>
+      canvasTexture(256, 96, (ctx) => {
+        ctx.fillStyle = "#fff7d6"
+        ctx.fillRect(0, 0, 256, 96)
+        ctx.fillStyle = "#1a1a22"
+        ctx.font = '900 64px "Arial Black", Impact, sans-serif'
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        ctx.fillText("NYC", 128, 52)
+      }),
+    [],
+  )
+  const number = useMemo(
+    () =>
+      canvasTexture(256, 96, (ctx) => {
+        ctx.fillStyle = "#16151d"
+        ctx.fillRect(0, 0, 256, 96)
+        ctx.fillStyle = YELLOW
+        ctx.font = '900 70px "Arial Black", Impact, sans-serif'
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        ctx.fillText("42", 128, 52)
+      }),
+    [],
+  )
+
+  useFrame(({ clock }, dt) => {
+    const t = clock.getElapsedTime()
+    const s = steer.current ?? 0
+    frontWheels.current.forEach((g) => g && (g.rotation.y = s * 0.45))
     wheels.current.forEach((w) => w && (w.rotation.x = wheelSpin.current ?? 0))
     if (body.current) {
       body.current.rotation.z = THREE.MathUtils.lerp(body.current.rotation.z, -(lean.current ?? 0) * 0.08, 0.15)
-      body.current.position.y = 0.05 + Math.sin(clock.getElapsedTime() * 30) * 0.012 * Math.min(1, Math.abs(wheelSpin.current ?? 0))
+      body.current.position.y = 0.05 + Math.sin(t * 30) * 0.012 * Math.min(1, Math.abs(wheelSpin.current ?? 0))
     }
-    if (hair.current) hair.current.rotation.x = 0.25 + Math.sin(clock.getElapsedTime() * 8) * 0.06
+    if (eyes.current) {
+      const blink = t % 3.2 < 0.12 ? 0.15 : 1
+      eyes.current.scale.y = THREE.MathUtils.lerp(eyes.current.scale.y, blink, Math.min(1, dt * 30))
+      eyes.current.position.x = THREE.MathUtils.lerp(eyes.current.position.x, s * 0.05, Math.min(1, dt * 8))
+    }
+    if (head.current) head.current.rotation.y = THREE.MathUtils.lerp(head.current.rotation.y, s * 0.25, Math.min(1, dt * 6))
+    if (antenna.current) antenna.current.color.set(Math.sin(t * 5) > 0 ? "#ff3b5c" : "#5a1020")
+    if (scarf.current) {
+      scarf.current.rotation.x = 0.35 + Math.sin(t * 11) * 0.12
+      scarf.current.rotation.y = Math.sin(t * 7) * 0.15
+    }
   })
 
   const wheel = (x: number, z: number, front: boolean, k: number) => (
-    <group key={k} position={[x, 0.4, z]} ref={front ? (el) => {
-      frontWheels.current[k] = el
-    } : undefined}>
-      <mesh rotation={[0, 0, Math.PI / 2]} ref={(el) => {
-        wheels.current[k] = el
-      }} castShadow>
-        <cylinderGeometry args={[0.4, 0.4, 0.38, 18]} />
-        <meshStandardMaterial color="#1f1f24" roughness={0.9} />
+    <group
+      key={k}
+      position={[x, 0.4, z]}
+      ref={
+        front
+          ? (el) => {
+              frontWheels.current[k] = el
+            }
+          : undefined
+      }
+    >
+      <mesh
+        rotation={[0, 0, Math.PI / 2]}
+        ref={(el) => {
+          wheels.current[k] = el
+        }}
+      >
+        <cylinderGeometry args={[0.42, 0.42, 0.42, 18]} />
+        <meshToonMaterial color="#1c1b22" />
       </mesh>
-      <mesh rotation={[0, 0, Math.PI / 2]} position={[x > 0 ? 0.2 : -0.2, 0, 0]}>
-        <cylinderGeometry args={[0.2, 0.2, 0.02, 12]} />
-        <meshStandardMaterial color="#d4a017" metalness={0.6} roughness={0.3} />
+      <mesh rotation={[0, 0, Math.PI / 2]} position={[x > 0 ? 0.215 : -0.215, 0, 0]}>
+        <cylinderGeometry args={[0.22, 0.22, 0.02, 12]} />
+        <meshToonMaterial color={YELLOW} />
       </mesh>
     </group>
   )
@@ -61,97 +106,164 @@ export function Kart({ steer, wheelSpin, lean }: { steer: React.RefObject<number
       {/* shadow blob */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
         <circleGeometry args={[1.5, 24]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.22} />
+        <meshBasicMaterial color="#000" transparent opacity={0.3} depthWrite={false} />
       </mesh>
       {wheel(0.9, 0.95, true, 0)}
       {wheel(-0.9, 0.95, true, 1)}
       {wheel(0.95, -0.95, false, 2)}
       {wheel(-0.95, -0.95, false, 3)}
-      <group ref={body}>
-        {/* chassis */}
-        <mesh position={[0, 0.55, 0]} castShadow>
-          <boxGeometry args={[1.5, 0.38, 2.5]} />
-          <meshStandardMaterial color="#d9506b" roughness={0.45} />
-        </mesh>
-        {/* nose */}
-        <mesh position={[0, 0.62, 1.35]} rotation={[0.35, 0, 0]} castShadow>
-          <boxGeometry args={[1.3, 0.3, 0.7]} />
-          <meshStandardMaterial color="#d9506b" roughness={0.45} />
-        </mesh>
-        <mesh position={[0, 0.8, 1.32]} rotation={[0.35 - Math.PI / 2, 0, 0]}>
-          <primitive object={star} attach="geometry" />
-          <meshStandardMaterial color="#e8b931" metalness={0.5} roughness={0.35} />
-        </mesh>
-        {/* cream side stripes */}
-        {[0.76, -0.76].map((x) => (
-          <mesh key={x} position={[x, 0.6, 0]}>
-            <boxGeometry args={[0.03, 0.16, 2.2]} />
-            <meshStandardMaterial color="#f3e0bf" />
-          </mesh>
-        ))}
-        {/* gold bumper */}
-        <mesh position={[0, 0.45, 1.75]}>
-          <boxGeometry args={[1.5, 0.12, 0.12]} />
-          <meshStandardMaterial color="#d4a017" metalness={0.6} roughness={0.3} />
-        </mesh>
-        {/* headlights */}
-        {[0.5, -0.5].map((x) => (
-          <mesh key={x} position={[x, 0.62, 1.68]}>
-            <sphereGeometry args={[0.12, 12, 12]} />
-            <meshStandardMaterial color="#fff7d6" emissive="#ffe9a0" emissiveIntensity={0.8} />
-          </mesh>
-        ))}
-        {/* seat */}
-        <mesh position={[0, 1.05, -0.65]} castShadow>
-          <boxGeometry args={[0.9, 0.9, 0.25]} />
-          <meshStandardMaterial color="#26262b" />
-        </mesh>
-        {/* steering wheel */}
-        <mesh position={[0, 1.05, 0.45]} rotation={[-0.9, 0, 0]}>
-          <torusGeometry args={[0.24, 0.05, 8, 20]} />
-          <meshStandardMaterial color="#1a1a1e" />
-        </mesh>
 
-        {/* driver: grey blazer, long brown hair */}
-        <group position={[0, 0.75, -0.25]}>
-          <mesh position={[0, 0.55, 0]} castShadow>
-            <boxGeometry args={[0.72, 0.75, 0.42]} />
-            <meshStandardMaterial color="#5f5f68" roughness={0.8} />
+      <group ref={body}>
+        {/* yellow-cab chassis */}
+        <RoundedBox args={[1.5, 0.4, 2.5]} radius={0.12} position={[0, 0.56, 0]}>
+          <meshToonMaterial color={YELLOW} />
+        </RoundedBox>
+        <RoundedBox args={[1.3, 0.3, 0.8]} radius={0.1} position={[0, 0.64, 1.35]} rotation={[0.32, 0, 0]}>
+          <meshToonMaterial color={YELLOW} />
+        </RoundedBox>
+        {[0.77, -0.77].map((x) => (
+          <mesh key={x} position={[x, 0.6, 0]} rotation={[0, x > 0 ? Math.PI / 2 : -Math.PI / 2, 0]}>
+            <planeGeometry args={[2.2, 0.17]} />
+            <meshBasicMaterial map={checker} />
           </mesh>
-          {/* black top under blazer */}
-          <mesh position={[0, 0.62, 0.215]}>
-            <boxGeometry args={[0.26, 0.5, 0.02]} />
-            <meshStandardMaterial color="#141416" />
-          </mesh>
-          {/* arms to the wheel */}
-          {[0.33, -0.33].map((x) => (
-            <mesh key={x} position={[x * 0.9, 0.55, 0.38]} rotation={[1.15, 0, x > 0 ? -0.25 : 0.25]} castShadow>
-              <boxGeometry args={[0.17, 0.62, 0.17]} />
-              <meshStandardMaterial color="#5f5f68" />
+        ))}
+        <mesh position={[0, 0.44, 1.78]}>
+          <boxGeometry args={[1.5, 0.12, 0.12]} />
+          <meshToonMaterial color="#c9ccd8" />
+        </mesh>
+        {[0.5, -0.5].map((x) => (
+          <group key={x}>
+            <mesh position={[x, 0.64, 1.7]}>
+              <sphereGeometry args={[0.13, 12, 12]} />
+              <meshBasicMaterial color="#fff6d0" toneMapped={false} />
             </mesh>
+            <mesh position={[x * 1.1, 0.6, -1.27]}>
+              <boxGeometry args={[0.3, 0.12, 0.04]} />
+              <meshBasicMaterial color="#ff2a3a" toneMapped={false} />
+            </mesh>
+          </group>
+        ))}
+        {/* rear wing with the number 42 (as in 42nd Street) */}
+        {[0.55, -0.55].map((x) => (
+          <mesh key={x} position={[x, 0.95, -1.15]}>
+            <boxGeometry args={[0.08, 0.5, 0.12]} />
+            <meshToonMaterial color="#16151d" />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.22, -1.18]}>
+          <boxGeometry args={[1.5, 0.08, 0.45]} />
+          <meshToonMaterial color="#16151d" />
+        </mesh>
+        <mesh position={[0, 1.27, -1.18]} rotation={[-Math.PI / 2, 0, Math.PI]}>
+          <planeGeometry args={[0.9, 0.34]} />
+          <meshBasicMaterial map={number} />
+        </mesh>
+        {/* seat + steering wheel */}
+        <mesh position={[0, 1.05, -0.62]}>
+          <boxGeometry args={[0.9, 0.9, 0.22]} />
+          <meshToonMaterial color="#26252e" />
+        </mesh>
+        <mesh position={[0, 1.08, 0.45]} rotation={[-0.9, 0, 0]}>
+          <torusGeometry args={[0.24, 0.05, 8, 20]} />
+          <meshToonMaterial color="#1a1a1e" />
+        </mesh>
+        {/* taxi roof light on a little mast behind the seat */}
+        <mesh position={[0, 1.75, -0.78]}>
+          <cylinderGeometry args={[0.03, 0.03, 0.5, 6]} />
+          <meshToonMaterial color="#16151d" />
+        </mesh>
+        <mesh position={[0, 2.08, -0.78]}>
+          <boxGeometry args={[0.62, 0.22, 0.2]} />
+          <meshBasicMaterial color="#fff7d6" toneMapped={false} />
+        </mesh>
+        {[0.101, -0.101].map((z) => (
+          <mesh key={z} position={[0, 2.08, -0.78 + z]} rotation={[0, z > 0 ? 0 : Math.PI, 0]}>
+            <planeGeometry args={[0.6, 0.2]} />
+            <meshBasicMaterial map={roofSign} toneMapped={false} />
+          </mesh>
+        ))}
+
+        {/* Scrapy, the scraping robot */}
+        <group position={[0, 0.78, -0.22]}>
+          <RoundedBox args={[0.72, 0.72, 0.5]} radius={0.16} position={[0, 0.55, 0]}>
+            <meshToonMaterial color={WHITE} />
+          </RoundedBox>
+          <mesh position={[0, 0.58, 0.255]}>
+            <circleGeometry args={[0.11, 16]} />
+            <meshBasicMaterial color={CYAN} toneMapped={false} />
+          </mesh>
+          {/* arms reaching for the wheel */}
+          {[0.36, -0.36].map((x) => (
+            <group key={x}>
+              <mesh position={[x * 0.95, 0.6, 0.32]} rotation={[1.2, 0, x > 0 ? -0.2 : 0.2]}>
+                <capsuleGeometry args={[0.08, 0.45, 3, 8]} />
+                <meshToonMaterial color="#c9cede" />
+              </mesh>
+              <mesh position={[x * 0.62, 0.5, 0.62]}>
+                <sphereGeometry args={[0.1, 10, 10]} />
+                <meshToonMaterial color={YELLOW} />
+              </mesh>
+            </group>
           ))}
+          {/* red scarf flapping in the wind */}
+          <mesh position={[0, 0.94, 0]}>
+            <torusGeometry args={[0.26, 0.07, 8, 18]} />
+            <meshToonMaterial color="#e0193f" />
+          </mesh>
+          <group ref={scarf} position={[0.1, 0.94, -0.26]}>
+            <mesh position={[0, -0.05, -0.32]}>
+              <boxGeometry args={[0.16, 0.04, 0.62]} />
+              <meshToonMaterial color="#e0193f" />
+            </mesh>
+          </group>
           {/* head */}
-          <mesh position={[0, 1.18, 0.02]} castShadow>
-            <sphereGeometry args={[0.3, 20, 20]} />
-            <meshStandardMaterial color="#f0c8a4" roughness={0.7} />
-          </mesh>
-          {/* hair cap */}
-          <mesh position={[0, 1.24, -0.04]} castShadow>
-            <sphereGeometry args={[0.33, 20, 20, 0, Math.PI * 2, 0, Math.PI / 1.7]} />
-            <meshStandardMaterial color="#6b3a1f" roughness={0.9} />
-          </mesh>
-          {/* long hair flowing back */}
-          <mesh ref={hair} position={[0, 0.95, -0.28]} castShadow>
-            <boxGeometry args={[0.6, 0.75, 0.16]} />
-            <meshStandardMaterial color="#6b3a1f" roughness={0.9} />
-          </mesh>
+          <group ref={head} position={[0, 1.33, 0.02]}>
+            <RoundedBox args={[0.82, 0.62, 0.62]} radius={0.2}>
+              <meshToonMaterial color={WHITE} />
+            </RoundedBox>
+            <RoundedBox args={[0.64, 0.42, 0.06]} radius={0.08} position={[0, -0.01, 0.29]}>
+              <meshToonMaterial color="#10121c" />
+            </RoundedBox>
+            <group ref={eyes} position={[0, 0.02, 0.33]}>
+              {[0.13, -0.13].map((x) => (
+                <mesh key={x} position={[x, 0, 0]}>
+                  <capsuleGeometry args={[0.05, 0.09, 3, 8]} />
+                  <meshBasicMaterial color={CYAN} toneMapped={false} />
+                </mesh>
+              ))}
+            </group>
+            <mesh position={[0, -0.12, 0.33]} rotation={[0, 0, Math.PI]}>
+              <torusGeometry args={[0.06, 0.015, 6, 12, Math.PI]} />
+              <meshBasicMaterial color={CYAN} toneMapped={false} />
+            </mesh>
+            {/* headphone ears */}
+            {[0.43, -0.43].map((x) => (
+              <mesh key={x} position={[x, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[0.16, 0.16, 0.1, 16]} />
+                <meshToonMaterial color={YELLOW} />
+              </mesh>
+            ))}
+            <mesh>
+              <torusGeometry args={[0.43, 0.035, 6, 20, Math.PI]} />
+              <meshToonMaterial color="#26252e" />
+            </mesh>
+            {/* antenna */}
+            <mesh position={[0.18, 0.48, 0]}>
+              <cylinderGeometry args={[0.02, 0.02, 0.32, 6]} />
+              <meshToonMaterial color="#26252e" />
+            </mesh>
+            <mesh position={[0.18, 0.66, 0]}>
+              <sphereGeometry args={[0.07, 10, 10]} />
+              <meshBasicMaterial ref={antenna} color="#ff3b5c" toneMapped={false} />
+            </mesh>
+          </group>
         </group>
 
-        {/* rear exhaust */}
+        {/* exhausts */}
         {[0.4, -0.4].map((x) => (
           <mesh key={x} position={[x, 0.55, -1.32]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.09, 0.11, 0.3, 10]} />
-            <meshStandardMaterial color="#9ca3af" metalness={0.8} roughness={0.25} />
+            <meshToonMaterial color="#9ca3af" />
           </mesh>
         ))}
       </group>
