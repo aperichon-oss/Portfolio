@@ -7,7 +7,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import { Canvas, useFrame } from "@react-three/fiber"
 import * as THREE from "three"
-import { Kart } from "./kart-model"
+import { Kart, type DriftFx } from "./kart-model"
+import { KartAudio, saveSoundPreference, soundPreference } from "./nyc/audio"
 import {
   CHECKPOINTS,
   CHECKPOINT_FRACTIONS,
@@ -69,9 +70,12 @@ type GameProps = KartRaceProps & {
   lights: number
   go: boolean
   mapDot: React.RefObject<SVGGElement | null>
+  audio: React.RefObject<KartAudio | null>
 }
 
-function Game({ mode, paused, checkpointLabels, onProgress, onCollect, onCheckpoint, onFinish, keys, assist, locked, lights, go, mapDot }: GameProps) {
+const driftTier = (charge: number) => (charge > 2.6 ? 3 : charge > 1.5 ? 2 : charge > 0.6 ? 1 : 0)
+
+function Game({ mode, paused, checkpointLabels, onProgress, onCollect, onCheckpoint, onFinish, keys, assist, locked, lights, go, mapDot, audio }: GameProps) {
   const ramp = useMemo(() => toonRamp(), [])
   const mats = useMemo(() => FACADES.map((_, v) => facadeMaterial(v, ramp)), [ramp])
   const layout = useCityLayout()
@@ -92,7 +96,15 @@ function Game({ mode, paused, checkpointLabels, onProgress, onCollect, onCheckpo
     reported: false,
     time: 0,
     lastReport: 0,
+    drifting: false,
+    driftDir: 0,
+    charge: 0,
+    boost: 0,
+    hop: 0,
+    hopV: 0,
+    driftYaw: 0,
   })
+  const driftFx = useRef<DriftFx>({ level: 0, boost: 0, hop: 0, side: 0 })
   const cubes = useMemo(() => cubePositions(), [])
   const [collected, setCollected] = useState<boolean[]>(() => Array(CUBE_COUNT).fill(false))
   const collectedRef = useRef(collected)
@@ -118,11 +130,13 @@ function Game({ mode, paused, checkpointLabels, onProgress, onCollect, onCheckpo
     const k = keys.current ?? new Set<string>()
     const racing = mode === "race" && !locked && !paused && !s.finished
 
+    if (paused) audio.current?.idle()
     if (!paused) {
       const throttle = racing && (k.has("ArrowUp") || k.has("w") || k.has("z")) ? 1 : 0
       const brake = racing && (k.has("ArrowDown") || k.has("s")) ? 1 : 0
       const left = racing && (k.has("ArrowLeft") || k.has("a") || k.has("q")) ? 1 : 0
       const right = racing && (k.has("ArrowRight") || k.has("d")) ? 1 : 0
+      const driftKey = racing && (k.has("Shift") || k.has(" "))
 
       const index = nearestSample(s.position, s.sample)
       s.sample = index
@@ -131,27 +145,67 @@ function Game({ mode, paused, checkpointLabels, onProgress, onCollect, onCheckpo
       const side = { x: -dir.z, z: dir.x }
       const lateral = (s.position.x - centre.x) * side.x + (s.position.z - centre.z) * side.z
 
+      // mini-turbo after a drift: more speed for a short while
+      const topSpeed = s.boost > 0 ? MAX_SPEED + 9 : MAX_SPEED
+      if (s.boost > 0) {
+        s.boost -= dt
+        s.speed += 34 * dt
+      }
       if (throttle) s.speed += 18 * dt
       if (brake) s.speed -= (s.speed > 0 ? 30 : 10) * dt
       if (!throttle && !brake) s.speed *= 1 - (s.finished ? 1.4 : 0.9) * dt
-      s.speed = THREE.MathUtils.clamp(s.speed, -8, MAX_SPEED)
+      if (s.speed > topSpeed) s.speed = Math.max(topSpeed, s.speed - 14 * dt)
+      s.speed = THREE.MathUtils.clamp(s.speed, -8, MAX_SPEED + 9)
+
+      const steerInput = left - right
+
+      // drift: hold Shift / Space while turning at speed, release to fire the mini-turbo
+      if (!s.drifting && driftKey && steerInput !== 0 && s.speed > 14) {
+        s.drifting = true
+        s.driftDir = steerInput
+        s.charge = 0
+        s.hopV = 3.4
+      } else if (s.drifting && (!driftKey || s.speed < 9 || !racing)) {
+        const tier = driftTier(s.charge)
+        if (tier > 0 && racing && s.speed >= 9) {
+          s.boost = 0.45 + tier * 0.45
+          audio.current?.boost(tier)
+        }
+        s.drifting = false
+      }
+      s.hopV -= 22 * dt
+      s.hop = Math.max(0, s.hop + s.hopV * dt)
+      if (s.hop === 0) s.hopV = Math.max(0, s.hopV)
 
       // steering: player input + assistance that follows the road ahead
-      const steerInput = left - right
-      steer.current = THREE.MathUtils.lerp(steer.current, steerInput, 8 * dt)
+      steer.current = THREE.MathUtils.lerp(steer.current, s.drifting ? s.driftDir * 0.6 + steerInput * 0.4 : steerInput, 8 * dt)
       const grip = Math.min(1, Math.abs(s.speed) / 6)
       const speedFactor = 1 - Math.min(0.45, Math.abs(s.speed) / MAX_SPEED / 2)
-      s.heading += steer.current * 1.6 * speedFactor * grip * dt * Math.sign(s.speed || 1)
+      if (s.drifting) {
+        // tighter, steerable arc: push into the turn to tighten it and charge faster
+        const into = steerInput * s.driftDir
+        s.heading += s.driftDir * (1.2 + 0.6 * into) * speedFactor * dt
+        s.charge += dt * (into > 0 ? 1.4 : 1)
+      } else {
+        s.heading += steer.current * 1.6 * speedFactor * grip * dt * Math.sign(s.speed || 1)
+      }
       if ((assist || s.finished) && s.speed > 0.5) {
         // aim at the road ~13 units ahead, drifting back towards the middle
         const desired = yawAt((index + 10) % SAMPLES) + THREE.MathUtils.clamp(lateral * 0.05, -0.35, 0.35)
-        const gain = steerInput ? 0.9 : 2.6
+        const gain = s.drifting ? 0.5 : steerInput ? 0.9 : 2.6
         s.heading += angleDiff(desired, s.heading) * gain * dt
       }
       lean.current = steer.current * Math.min(1, Math.abs(s.speed) / MAX_SPEED)
+      s.driftYaw = THREE.MathUtils.lerp(s.driftYaw, s.drifting ? s.driftDir * 0.4 : 0, Math.min(1, dt * 8))
 
       s.position.x += Math.sin(s.heading) * s.speed * dt
       s.position.z += Math.cos(s.heading) * s.speed * dt
+      if (s.drifting) {
+        // the rear slides out a little
+        const slide = s.driftDir * s.speed * 0.1 * dt
+        s.position.x += -Math.cos(s.heading) * slide
+        s.position.z += Math.sin(s.heading) * slide
+      }
 
       // police barricades and curbs keep the kart on the course
       const limit = ROAD_W / 2 - 1.2
@@ -162,7 +216,14 @@ function Game({ mode, paused, checkpointLabels, onProgress, onCollect, onCheckpo
         s.position.z -= side.z * Math.sign(lat2) * push
         s.speed *= 1 - 1.5 * dt
         s.heading += angleDiff(yawAt(index), s.heading) * 4 * dt
+        if (push > 0.4) s.drifting = false // a wall kills the drift (no turbo)
       }
+      driftFx.current.side = s.drifting ? s.driftDir : 0
+      driftFx.current.level = driftTier(s.charge)
+      driftFx.current.boost = s.boost
+      driftFx.current.hop = s.hop
+      if (mode === "race" && !s.finished) audio.current?.update(s.speed, s.drifting)
+      else audio.current?.idle()
       wheelSpin.current += (s.speed * dt) / 0.42
 
       if (racing) {
@@ -174,13 +235,17 @@ function Game({ mode, paused, checkpointLabels, onProgress, onCollect, onCheckpo
             const i = s.nextCheckpoint
             s.nextCheckpoint++
             s.speed *= 0.3
+            s.drifting = false
+            s.boost = 0
             setPassed(s.nextCheckpoint)
+            audio.current?.checkpoint()
             onCheckpoint(i)
           }
         } else if (s.lastFraction > 0.9 && fraction < 0.1) {
           s.finished = true
           s.finishedAt = now
           setBroken(true)
+          audio.current?.finish()
           onProgress(1, Math.round(Math.abs(s.speed) * 5), s.time)
         }
         s.lastFraction = fraction
@@ -191,6 +256,7 @@ function Game({ mode, paused, checkpointLabels, onProgress, onCollect, onCheckpo
             next[i] = true
             collectedRef.current = next
             setCollected(next)
+            audio.current?.pickup()
             onCollect(next.filter(Boolean).length, CUBE_COUNT)
           }
         })
@@ -209,7 +275,7 @@ function Game({ mode, paused, checkpointLabels, onProgress, onCollect, onCheckpo
 
     if (kart.current) {
       kart.current.position.copy(s.position)
-      kart.current.rotation.y = s.heading
+      kart.current.rotation.y = s.heading + s.driftYaw
     }
     const dot = mapDot.current
     if (dot) dot.setAttribute("transform", `translate(${s.position.x.toFixed(1)} ${s.position.z.toFixed(1)}) rotate(${((-s.heading * 180) / Math.PI).toFixed(0)})`)
@@ -281,7 +347,7 @@ function Game({ mode, paused, checkpointLabels, onProgress, onCollect, onCheckpo
           <planeGeometry args={[5, 9]} />
           <meshBasicMaterial map={beam} transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
         </mesh>
-        <Kart steer={steer} wheelSpin={wheelSpin} lean={lean} />
+        <Kart steer={steer} wheelSpin={wheelSpin} lean={lean} drift={driftFx} />
       </group>
     </>
   )
@@ -357,7 +423,7 @@ function TouchKey({ keys, control, label, className, children }: { keys: React.R
   )
 }
 
-const CONTROL_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "z", "q"]
+const CONTROL_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "z", "q", "Shift", " "]
 
 function KartRace(props: KartRaceProps) {
   const keys = useRef<Set<string>>(new Set())
@@ -368,20 +434,45 @@ function KartRace(props: KartRaceProps) {
   const [go, setGo] = useState(false)
   const [locked, setLocked] = useState(true)
   const [passed, setPassed] = useState(0)
-  const { mode, onCheckpoint } = props
+  const [sound, setSound] = useState(soundPreference)
+  const audio = useRef<KartAudio | null>(null)
+  const { mode, paused, onCheckpoint } = props
 
   useEffect(() => {
     if (mode !== "race") return
+    // the click on "start" is the user gesture that lets the page play sound
+    try {
+      audio.current = new KartAudio(soundPreference())
+    } catch {
+      audio.current = null
+    }
+    const beep = (goBeep = false) => audio.current?.beep(goBeep)
     const steps: [number, () => void][] = [
-      [0, () => (setCount("3"), setLights(2))],
-      [800, () => (setCount("2"), setLights(4))],
-      [1600, () => (setCount("1"), setLights(5))],
-      [2400, () => (setCount("GO !"), setGo(true), setLocked(false))],
+      [0, () => (setCount("3"), setLights(2), beep())],
+      [800, () => (setCount("2"), setLights(4), beep())],
+      [1600, () => (setCount("1"), setLights(5), beep())],
+      [2400, () => (setCount("GO !"), setGo(true), setLocked(false), beep(true), audio.current?.startMusic())],
       [3400, () => setCount(null)],
     ]
     const ids = steps.map(([ms, fn]) => window.setTimeout(fn, ms))
-    return () => ids.forEach((id) => window.clearTimeout(id))
+    return () => {
+      ids.forEach((id) => window.clearTimeout(id))
+      audio.current?.dispose()
+      audio.current = null
+    }
   }, [mode])
+
+  useEffect(() => {
+    audio.current?.setDucked(paused)
+  }, [paused])
+
+  const toggleSound = () => {
+    setSound((on) => {
+      saveSoundPreference(!on)
+      audio.current?.setEnabled(!on)
+      return !on
+    })
+  }
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -417,7 +508,7 @@ function KartRace(props: KartRaceProps) {
   return (
     <div className="relative h-full w-full">
       <Canvas camera={{ position: [329, 10.8, 1.5], fov: 52, near: 0.1, far: 2400 }} dpr={[1, 1.5]}>
-        <Game {...props} onCheckpoint={handleCheckpoint} keys={keys} assist={assist} locked={locked} lights={lights} go={go} mapDot={mapDot} />
+        <Game {...props} onCheckpoint={handleCheckpoint} keys={keys} assist={assist} locked={locked} lights={lights} go={go} mapDot={mapDot} audio={audio} />
       </Canvas>
 
       {racing && (
@@ -444,15 +535,28 @@ function KartRace(props: KartRaceProps) {
       </div>
 
       {racing && (
-        <button
-          type="button"
-          onClick={() => setAssist((value) => !value)}
-          className={`absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full border px-4 py-1.5 text-xs font-semibold backdrop-blur transition md:bottom-auto md:left-auto md:right-3 md:top-14 md:translate-x-0 ${
-            assist ? "border-emerald-300/60 bg-emerald-500/30 text-emerald-50" : "border-white/30 bg-black/40 text-white/80"
-          }`}
-        >
-          {assist ? "✓ Conduite assistée" : "Conduite assistée : off"}
-        </button>
+        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 md:bottom-3 md:left-3 md:translate-x-0">
+          <button
+            type="button"
+            onClick={() => setAssist((value) => !value)}
+            className={`rounded-full border px-4 py-1.5 text-xs font-semibold backdrop-blur transition ${
+              assist ? "border-emerald-300/60 bg-emerald-500/30 text-emerald-50" : "border-white/30 bg-black/40 text-white/80"
+            }`}
+          >
+            {assist ? "✓ Conduite assistée" : "Conduite assistée : off"}
+          </button>
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label={sound ? "Couper le son" : "Activer le son"}
+            className="rounded-full border border-white/30 bg-black/40 px-3 py-1.5 text-xs font-semibold text-white/90 backdrop-blur"
+          >
+            {sound ? "🔊 Son" : "🔇 Son"}
+          </button>
+          <span className="hidden rounded-full border border-white/20 bg-black/40 px-3 py-1.5 text-xs text-white/80 backdrop-blur md:inline">
+            Maj / Espace + ← → : drift
+          </span>
+        </div>
       )}
 
       {racing && (
@@ -463,6 +567,9 @@ function KartRace(props: KartRaceProps) {
             </TouchKey>
             <TouchKey keys={keys} control="ArrowRight" label="Droite" className={pad}>
               →
+            </TouchKey>
+            <TouchKey keys={keys} control="Shift" label="Drift" className={`${pad} w-16 text-xs font-black tracking-wide`}>
+              DRIFT
             </TouchKey>
           </div>
           <div className="pointer-events-auto flex gap-3">

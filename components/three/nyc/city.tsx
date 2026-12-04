@@ -6,7 +6,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react"
 import * as THREE from "three"
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js"
-import { ROAD_W, SAMPLES, TRACK_DIRS, TRACK_POINTS, Z59, type P } from "@/app/mario-kart/circuit"
+import { CHECKPOINTS, ROAD_W, SAMPLES, TRACK_DIRS, TRACK_POINTS, Z59, type P } from "@/app/mario-kart/circuit"
 import { FACADES, canvasTexture, scaleBoxUVs, softDot, streetSign, rng } from "./textures"
 import { PARK_EAST, buildBarricades, buildCity, buildCrossings, type Crossing, type Lot, type Rect } from "./layout"
 
@@ -270,6 +270,36 @@ export function StreetFurniture({ crossings, barricades, ramp }: { crossings: Cr
         pools.push(pool)
       }
     }
+    // street trees in their little pits, between the lamps (like on 42nd St)
+    const trunks: Inst[] = []
+    const crowns: Inst[] = []
+    const pits: Inst[] = []
+    const leaves = ["#2f6b45", "#3a7d4f", "#285c3f", "#4a8a52", "#356f4a"]
+    const blocked = (i: number, p: P) => {
+      const d = Math.min(i, SAMPLES - i)
+      if (d < 10) return true // start / finish arch
+      if (CHECKPOINTS.some((c) => Math.abs(c.index - i) < 6)) return true // gates
+      if (p.x < 60 && p.z > -128 && p.z < 12) return true // Times Square: screens, plaza
+      if (Math.abs(p.z) < 1 && ((p.x > 182 && p.x < 200) || (p.x > 318 && p.x < 334))) return true // bridges
+      return false
+    }
+    for (let i = 7; i < SAMPLES; i += 15) {
+      const p = TRACK_POINTS[i]
+      if (near(i, crossings, 5) || blocked(i, p)) continue
+      const d = TRACK_DIRS[i]
+      const right = { x: -d.z, z: d.x }
+      const parkSide = Math.abs(p.z - Z59) < 1 && p.x < PARK_EAST - 2
+      for (const s of [1, -1]) {
+        if (s === -1 && parkSide) continue
+        const off = H + 1.55
+        const x = p.x + right.x * off * s
+        const z = p.z + right.z * off * s
+        const sc = 0.85 + r() * 0.35
+        trunks.push({ p: [x, 0.25, z], s: [1, sc, 1] })
+        crowns.push({ p: [x, 0.25 + 3.4 * sc, z], s: [sc, sc * (0.95 + r() * 0.25), sc], r: [0, r() * 6, 0], c: leaves[Math.floor(r() * leaves.length)] })
+        pits.push({ p: [x, 0.255, z] })
+      }
+    }
     // police barricades
     const boards: Inst[] = []
     const legs: Inst[] = []
@@ -335,12 +365,15 @@ export function StreetFurniture({ crossings, barricades, ramp }: { crossings: Cr
       const z = c.at.z + c.right.z * off * s + c.dir.z * (c.width > 8 ? 1.8 : 0)
       taxis.push({ p: [x, 0, z], r: [0, Math.atan2(-c.right.x * s, -c.right.z * s), 0] })
     })
-    return { poles, heads, pools: mergeGeometries(pools)!, boards, legs, signalPoles, arms, signalHeads, greens, signs, bodies, headsP, taxis }
+    return { trunks, crowns, pits, poles, heads, pools: mergeGeometries(pools)!, boards, legs, signalPoles, arms, signalHeads, greens, signs, bodies, headsP, taxis }
   }, [crossings, barricades])
 
   const geo = useMemo(
     () => ({
       pole: new THREE.CylinderGeometry(0.09, 0.14, 6.8, 6),
+      treeTrunk: new THREE.CylinderGeometry(0.1, 0.15, 2.6, 6).translate(0, 1.3, 0),
+      treeCrown: new THREE.IcosahedronGeometry(1.25, 1),
+      treePit: new THREE.PlaneGeometry(1.3, 1.3).rotateX(-Math.PI / 2),
       lampHead: new THREE.CylinderGeometry(0.55, 0.25, 0.35, 10),
       board: new THREE.BoxGeometry(2.2, 0.34, 0.07),
       leg: new THREE.BoxGeometry(0.07, 1.1, 0.55),
@@ -368,6 +401,9 @@ export function StreetFurniture({ crossings, barricades, ramp }: { crossings: Cr
     })
     return {
       metal: new THREE.MeshToonMaterial({ color: "#3b3f52", gradientMap: ramp }),
+      bark: new THREE.MeshToonMaterial({ color: "#4a3428", gradientMap: ramp }),
+      leaves: new THREE.MeshToonMaterial({ gradientMap: ramp, emissive: "#ffcf86", emissiveIntensity: 0.05 }),
+      pit: new THREE.MeshBasicMaterial({ color: "#241c22" }),
       lampHead: new THREE.MeshBasicMaterial({ color: "#ffe2a8" }),
       pool: new THREE.MeshBasicMaterial({ map: softDot("#ffcf8a"), transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }),
       board: new THREE.MeshToonMaterial({ map: boardTex, gradientMap: ramp, emissive: "#1d3a80", emissiveIntensity: 0.35 }),
@@ -390,6 +426,9 @@ export function StreetFurniture({ crossings, barricades, ramp }: { crossings: Cr
 
   return (
     <group>
+      <Instances geometry={geo.treeTrunk} material={mat.bark} items={data.trunks} />
+      <Instances geometry={geo.treeCrown} material={mat.leaves} items={data.crowns} />
+      <Instances geometry={geo.treePit} material={mat.pit} items={data.pits} />
       <Instances geometry={geo.pole} material={mat.metal} items={data.poles} />
       <Instances geometry={geo.lampHead} material={mat.lampHead} items={data.heads} />
       <mesh geometry={data.pools} material={mat.pool} />

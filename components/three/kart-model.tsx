@@ -8,13 +8,31 @@ import { useMemo, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import { RoundedBox } from "@react-three/drei"
 import * as THREE from "three"
-import { canvasTexture, checkerTexture } from "./nyc/textures"
+import { canvasTexture, checkerTexture, softDot } from "./nyc/textures"
 
 const YELLOW = "#f7c21a"
 const WHITE = "#eef1fb"
 const CYAN = "#4df3ff"
 
-export function Kart({ steer, wheelSpin, lean }: { steer: React.RefObject<number>; wheelSpin: React.RefObject<number>; lean: React.RefObject<number> }) {
+/** Drift state shared with the game loop: side (0 = not drifting), charge tier 0-3, boost time left, hop height. */
+export type DriftFx = { level: number; boost: number; hop: number; side: number }
+
+const SPARK_COLORS = ["#ffffff", "#4dc3ff", "#ff9a2e", "#d66bff"]
+
+export function Kart({
+  steer,
+  wheelSpin,
+  lean,
+  drift,
+}: {
+  steer: React.RefObject<number>
+  wheelSpin: React.RefObject<number>
+  lean: React.RefObject<number>
+  drift?: React.RefObject<DriftFx>
+}) {
+  const sparks = useRef<(THREE.Sprite | null)[]>([])
+  const flames = useRef<(THREE.Sprite | null)[]>([])
+  const glow = useMemo(() => softDot(), [])
   const body = useRef<THREE.Group>(null)
   const frontWheels = useRef<(THREE.Group | null)[]>([])
   const wheels = useRef<(THREE.Mesh | null)[]>([])
@@ -54,11 +72,31 @@ export function Kart({ steer, wheelSpin, lean }: { steer: React.RefObject<number
   useFrame(({ clock }, dt) => {
     const t = clock.getElapsedTime()
     const s = steer.current ?? 0
+    const fx = drift?.current
+    // drift sparks behind the rear wheels, colour = mini-turbo charge
+    sparks.current.forEach((sp, i) => {
+      if (!sp) return
+      const on = !!fx && fx.side !== 0
+      sp.visible = on
+      if (!on) return
+      const wheelX = i % 2 ? 0.95 : -0.95
+      sp.position.set(wheelX + (Math.random() - 0.5) * 0.4, 0.15 + Math.random() * 0.35, -1.25 - Math.random() * 0.5)
+      sp.scale.setScalar(0.25 + Math.random() * 0.35 + fx.level * 0.06)
+      ;(sp.material as THREE.SpriteMaterial).color.set(SPARK_COLORS[Math.min(3, fx.level)])
+    })
+    flames.current.forEach((f, i) => {
+      if (!f) return
+      const on = !!fx && fx.boost > 0
+      f.visible = on
+      if (!on) return
+      f.position.set(i % 2 ? 0.4 : -0.4, 0.55, -1.55 - Math.random() * 0.25)
+      f.scale.set(0.45 + Math.random() * 0.2, 0.45 + Math.random() * 0.2, 1)
+    })
     frontWheels.current.forEach((g) => g && (g.rotation.y = s * 0.45))
     wheels.current.forEach((w) => w && (w.rotation.x = wheelSpin.current ?? 0))
     if (body.current) {
       body.current.rotation.z = THREE.MathUtils.lerp(body.current.rotation.z, -(lean.current ?? 0) * 0.08, 0.15)
-      body.current.position.y = 0.05 + Math.sin(t * 30) * 0.012 * Math.min(1, Math.abs(wheelSpin.current ?? 0))
+      body.current.position.y = 0.05 + (fx?.hop ?? 0) + Math.sin(t * 30) * 0.012 * Math.min(1, Math.abs(wheelSpin.current ?? 0))
     }
     if (eyes.current) {
       const blink = t % 3.2 < 0.12 ? 0.15 : 1
@@ -205,9 +243,13 @@ export function Kart({ steer, wheelSpin, lean }: { steer: React.RefObject<number
               </mesh>
             </group>
           ))}
-          {/* red scarf flapping in the wind */}
-          <mesh position={[0, 0.94, 0]}>
-            <torusGeometry args={[0.26, 0.07, 8, 18]} />
+          {/* neck, wrapped in a red scarf flapping in the wind */}
+          <mesh position={[0, 0.98, 0]}>
+            <cylinderGeometry args={[0.2, 0.24, 0.26, 16]} />
+            <meshToonMaterial color="#c9cede" />
+          </mesh>
+          <mesh position={[0, 0.94, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.25, 0.08, 8, 20]} />
             <meshToonMaterial color="#e0193f" />
           </mesh>
           <group ref={scarf} position={[0.1, 0.94, -0.26]}>
@@ -258,6 +300,30 @@ export function Kart({ steer, wheelSpin, lean }: { steer: React.RefObject<number
             </mesh>
           </group>
         </group>
+
+        {/* drift sparks and mini-turbo flames */}
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <sprite
+            key={`s${i}`}
+            visible={false}
+            ref={(el) => {
+              sparks.current[i] = el
+            }}
+          >
+            <spriteMaterial map={glow} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+          </sprite>
+        ))}
+        {[0, 1].map((i) => (
+          <sprite
+            key={`f${i}`}
+            visible={false}
+            ref={(el) => {
+              flames.current[i] = el
+            }}
+          >
+            <spriteMaterial map={glow} color="#7fd8ff" transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+          </sprite>
+        ))}
 
         {/* exhausts */}
         {[0.4, -0.4].map((x) => (

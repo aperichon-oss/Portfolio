@@ -18,6 +18,25 @@ import { canvasTexture, facadeMaterial, neonSign, rng, scaleBoxUVs, softDot } fr
 
 type Tier = [w: number, d: number, y0: number, y1: number]
 
+/**
+ * A bridge crossing 42nd St along z, built as ONE solid: its side elevation
+ * (z, y) with an arched opening over the road, extruded across its width.
+ * No more boxes stacked on top of each other.
+ */
+function archBridge(width: number, outline: [number, number][], arch: { half: number; spring: number; rise: number }) {
+  const shape = new THREE.Shape()
+  outline.forEach(([z, y], i) => (i ? shape.lineTo(z, y) : shape.moveTo(z, y)))
+  shape.lineTo(arch.half, 0)
+  shape.lineTo(arch.half, arch.spring)
+  shape.absellipse(0, arch.spring, arch.half, arch.rise, 0, Math.PI, false, 0)
+  shape.lineTo(-arch.half, 0)
+  shape.closePath()
+  const g = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, curveSegments: 24 })
+  g.rotateY(-Math.PI / 2) // shape x -> world z, extrusion -> world -x
+  g.translate(width / 2, 0, 0)
+  return g
+}
+
 function tierGeometry(tiers: Tier[], offset = 0) {
   return mergeGeometries(
     tiers.map(([w, d, y0, y1]) => {
@@ -191,6 +210,21 @@ function GrandCentral({ mats, ramp }: { mats: THREE.Material[]; ramp: THREE.Text
   const metlife = useMemo<Tier[]>(() => [[34, 12, 0, 98]], [])
   const vanderbilt = useMemo<Tier[]>(() => [[10, 15, 0, 64], [8.8, 13, 64, 100], [7.4, 10.5, 100, 132], [5.6, 7.5, 132, 156]], [])
   const lamp = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffe2a8" }), [])
+  const viaduct = useMemo(
+    () =>
+      archBridge(
+        13,
+        [
+          [-9.5, 0],
+          [-9.5, 8.6],
+          [17.5, 8.6],
+          [58, 0.3],
+          [58, 0],
+        ],
+        { half: 8.5, spring: 4.4, rise: 3 },
+      ),
+    [],
+  )
   return (
     <group>
       {/* terminal, facade on 42nd St */}
@@ -200,25 +234,14 @@ function GrandCentral({ mats, ramp }: { mats: THREE.Material[]; ramp: THREE.Text
       <mesh position={[park, 25.5, -26]} material={stone}>
         <boxGeometry args={[22, 3, 24]} />
       </mesh>
-      {/* Pershing Square viaduct: Park Av flies over 42nd St */}
+      {/* Pershing Square viaduct: Park Av flies over 42nd St, then ramps down Park Av South */}
       <group position={[park, 0, 0]}>
-        <mesh position={[0, 7.8, 4]} material={deck}>
-          <boxGeometry args={[13, 1.4, 27]} />
-        </mesh>
+        <mesh geometry={viaduct} material={deck} />
         {[-6.3, 6.3].map((x) => (
-          <mesh key={x} position={[x, 9, 4]} material={stone}>
+          <mesh key={x} position={[x, 9.1, 4]} material={stone}>
             <boxGeometry args={[0.5, 1, 27]} />
           </mesh>
         ))}
-        {[-9.2, 9.2].map((z) => (
-          <mesh key={z} position={[0, 3.55, z]} material={stone}>
-            <boxGeometry args={[13, 7.1, 1.6]} />
-          </mesh>
-        ))}
-        {/* ramp down Park Av South */}
-        <mesh position={[0, 3.9, 37]} rotation={[0.2, 0, 0]} material={deck}>
-          <boxGeometry args={[13, 1.4, 40]} />
-        </mesh>
         {[-6.3, 6.3].map((x) => (
           <group key={x} position={[x, 10.6, -2 + (x > 0 ? 6 : 0)]}>
             <mesh material={stone}>
@@ -627,6 +650,18 @@ function Queensboro({ ramp }: { ramp: THREE.Texture }) {
   }, [z])
   const dot = useMemo(() => softDot("#fff3cf"), [])
   const stone = useMemo(() => new THREE.MeshToonMaterial({ color: "#5d5874", gradientMap: ramp }), [ramp])
+  const deckGeo = useMemo(() => {
+    // the approach ramp from 2nd Av and the deck are one continuous profile
+    const shape = new THREE.Shape()
+    shape.moveTo(239, 0)
+    shape.lineTo(311, 14)
+    shape.lineTo(680, 14)
+    shape.lineTo(680, 12.8)
+    shape.lineTo(311, 12.8)
+    shape.lineTo(245, 0)
+    shape.closePath()
+    return new THREE.ExtrudeGeometry(shape, { depth: 10, bevelEnabled: false })
+  }, [])
   const water = useMemo(() => {
     const t = canvasTexture(
       256,
@@ -657,12 +692,7 @@ function Queensboro({ ramp }: { ramp: THREE.Texture }) {
         <meshBasicMaterial ref={waterMat} map={water} />
       </mesh>
       {/* deck, ramp from 2nd Av, piers */}
-      <mesh position={[490, 13.4, z]} material={stone}>
-        <boxGeometry args={[380, 1.2, 10]} />
-      </mesh>
-      <mesh position={[275, 6.6, z]} rotation={[0, 0, Math.atan2(13, 70)]} material={stone}>
-        <boxGeometry args={[72, 1.2, 10]} />
-      </mesh>
+      <mesh position={[0, 0, z - 5]} geometry={deckGeo} material={stone} />
       {truss.piers.map((x) => (
         <group key={x} position={[x, 0, z]}>
           <mesh position={[0, 22, 0]} material={stone}>
@@ -741,18 +771,27 @@ function TudorCity({ ramp }: { ramp: THREE.Texture }) {
   const sign = useMemo(() => neonSign("TUDOR CITY", "#ff3b3b", 1024, 200), [])
   const stone = useMemo(() => new THREE.MeshToonMaterial({ color: "#6d5a66", gradientMap: ramp }), [ramp])
   const lamp = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffe2a8" }), [])
+  const bridge = useMemo(
+    () =>
+      archBridge(
+        b.x1 - b.x0,
+        [
+          [-12, 0],
+          [-12, 8.7],
+          [12, 8.7],
+          [12, 0],
+        ],
+        { half: 9.4, spring: 4.6, rise: 3 },
+      ),
+    [b.x0, b.x1],
+  )
   return (
     <group>
-      <mesh position={[x, 7.9, 0]} material={stone}>
-        <boxGeometry args={[b.x1 - b.x0, 1.6, ROAD_W + 6]} />
-      </mesh>
+      <mesh position={[x, 0, 0]} geometry={bridge} material={stone} />
       {[-1, 1].map((s) => (
         <group key={s}>
           <mesh position={[x + s * ((b.x1 - b.x0) / 2 - 0.3), 9.3, 0]} material={stone}>
-            <boxGeometry args={[0.6, 1.2, ROAD_W + 6]} />
-          </mesh>
-          <mesh position={[x, 3.6, s * (ROAD_W / 2 + 2)]} material={stone}>
-            <boxGeometry args={[b.x1 - b.x0, 7.2, 2]} />
+            <boxGeometry args={[0.6, 1.2, 24]} />
           </mesh>
           <mesh position={[x + s * 4, 10.8, s * 5]} material={lamp}>
             <sphereGeometry args={[0.4, 10, 10]} />
