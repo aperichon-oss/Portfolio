@@ -23,15 +23,12 @@ function drawRecordScreen(ctx: CanvasRenderingContext2D, w: number, h: number, k
     ["#06201b", "#3dffa8", "#c6ff3d"],
     ["#1a0710", "#ff5a36", "#ffd23f"],
   ]
-  const [bg, a, b] = palettes[(seed + tick) % palettes.length]
+  const [bg, a, b] = palettes[seed % palettes.length] // one colour scheme per screen: no flashing
   const grad = ctx.createLinearGradient(0, 0, w, h)
   grad.addColorStop(0, bg)
   grad.addColorStop(1, "#000")
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, w, h)
-  ctx.fillStyle = "rgba(0,0,0,0.25)"
-  for (let x = 0; x < w; x += 4) ctx.fillRect(x, 0, 1, h)
-  for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1)
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
   const fit = (text: string, size: number, maxW: number, weight = 900) => {
@@ -111,6 +108,7 @@ function RecordScreen({ kind, seed, position, rotation, size }: { kind: RecordKi
     c.height = Math.max(128, Math.round((512 * size[1]) / size[0]))
     const t = new THREE.CanvasTexture(c)
     t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
     return t
   }, [size])
   const tick = useRef(-1)
@@ -118,7 +116,12 @@ function RecordScreen({ kind, seed, position, rotation, size }: { kind: RecordKi
   const material = useRef<THREE.MeshBasicMaterial>(null)
   useFrame((_, delta) => {
     elapsed.current += delta
-    const next = Math.floor(elapsed.current / 3.5)
+    // a new record every 6 s, with a short fade through black like a real billboard
+    const CYCLE = 6
+    const phase = elapsed.current % CYCLE
+    const fade = Math.min(1, phase / 0.35, (CYCLE - phase) / 0.35)
+    material.current?.color.setScalar(0.15 + 0.85 * fade)
+    const next = Math.floor(elapsed.current / CYCLE)
     if (next === tick.current) return
     tick.current = next
     const map = material.current?.map
@@ -189,11 +192,6 @@ function drawAd(ctx: CanvasRenderingContext2D, w: number, h: number, index: numb
 
 function AdScreen({ index, position, rotation, size }: { index: number; position: [number, number, number]; rotation: number; size: [number, number] }) {
   const texture = useMemo(() => canvasTexture(512, Math.max(128, Math.round((512 * size[1]) / size[0])), (ctx) => drawAd(ctx, ctx.canvas.width, ctx.canvas.height, index)), [index, size])
-  const material = useRef<THREE.MeshBasicMaterial>(null)
-  useFrame(({ clock }) => {
-    const m = material.current
-    if (m) m.color.setScalar(0.88 + Math.sin(clock.getElapsedTime() * 2 + index * 1.7) * 0.12)
-  })
   return (
     <group position={position} rotation={[0, rotation, 0]}>
       <mesh position={[0, 0, -0.12]}>
@@ -202,7 +200,7 @@ function AdScreen({ index, position, rotation, size }: { index: number; position
       </mesh>
       <mesh>
         <planeGeometry args={size} />
-        <meshBasicMaterial ref={material} map={texture} toneMapped={false} />
+        <meshBasicMaterial map={texture} toneMapped={false} />
       </mesh>
     </group>
   )

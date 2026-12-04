@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Canvas, useFrame } from "@react-three/fiber"
 import { Html } from "@react-three/drei"
 import * as THREE from "three"
 import { drawPageEdges, drawSynapseCover } from "@/lib/synapse-cover"
+import { ArchedWindow, Bookcase, FloorGlobe, LadderAndRail, MapWall, PersianRug } from "./library-room"
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -32,8 +33,6 @@ function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderin
 
 const WOOD_DARK = "#5a3620"
 const WOOD = "#7a4a2a"
-const WOOD_LIGHT = "#9a6640"
-const BOOK_COLORS = ["#7b1e22", "#1f4d3a", "#1d3557", "#6b4226", "#a0522d", "#4a2c40", "#2f4f4f", "#8a6d1d", "#5c1a1a", "#334e68", "#3d5a40", "#704214"]
 
 /* ------------------------------------------------------------------ */
 /* Room                                                                */
@@ -76,188 +75,25 @@ function Floor() {
   )
 }
 
-function Rug() {
-  const texture = useMemo(
-    () =>
-      canvasTexture(512, 384, (ctx, w, h) => {
-        ctx.fillStyle = "#7d2a2a"
-        ctx.fillRect(0, 0, w, h)
-        ctx.strokeStyle = "#d9b26a"
-        ctx.lineWidth = 10
-        ctx.strokeRect(18, 18, w - 36, h - 36)
-        ctx.lineWidth = 3
-        ctx.strokeRect(38, 38, w - 76, h - 76)
-        ctx.fillStyle = "#1f3b4d"
-        ctx.fillRect(48, 48, w - 96, h - 96)
-        ctx.strokeStyle = "#d9b26a"
-        ctx.lineWidth = 4
-        ctx.beginPath()
-        ctx.ellipse(w / 2, h / 2, w * 0.28, h * 0.25, 0, 0, Math.PI * 2)
-        ctx.stroke()
-        for (let i = 0; i < 16; i++) {
-          const a = (i / 16) * Math.PI * 2
-          ctx.fillStyle = i % 2 ? "#c2703d" : "#d9b26a"
-          ctx.beginPath()
-          ctx.arc(w / 2 + Math.cos(a) * w * 0.2, h / 2 + Math.sin(a) * h * 0.17, 7, 0, Math.PI * 2)
-          ctx.fill()
-        }
-      }),
-    [],
-  )
-  return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0.3]} receiveShadow>
-      <planeGeometry args={[7, 5.2]} />
-      <meshStandardMaterial map={texture} roughness={1} />
-    </mesh>
-  )
-}
-
 function Walls() {
+  // the back wall (with the window opening) is drawn by ArchedWindow
   return (
     <group>
-      {/* plaster */}
-      <mesh position={[0, 4, -6]} receiveShadow>
-        <planeGeometry args={[16, 8]} />
-        <meshStandardMaterial color="#efe3cc" roughness={0.95} />
-      </mesh>
       {[-8, 8].map((x) => (
         <mesh key={x} position={[x, 4, 0]} rotation={[0, x < 0 ? Math.PI / 2 : -Math.PI / 2, 0]} receiveShadow>
           <planeGeometry args={[14, 8]} />
           <meshStandardMaterial color="#e8dac0" roughness={0.95} />
         </mesh>
       ))}
-      {/* wainscoting */}
-      <mesh position={[0, 0.6, -5.98]}>
-        <planeGeometry args={[16, 1.2]} />
+      {/* wainscoting under the window */}
+      <mesh position={[-6.2, 0.6, -5.97]}>
+        <planeGeometry args={[3.6, 1.2]} />
         <meshStandardMaterial color={WOOD} roughness={0.7} />
       </mesh>
-      <mesh position={[0, 1.22, -5.95]}>
-        <boxGeometry args={[16, 0.08, 0.08]} />
+      <mesh position={[-6.2, 1.22, -5.94]}>
+        <boxGeometry args={[3.6, 0.08, 0.08]} />
         <meshStandardMaterial color={WOOD_DARK} />
       </mesh>
-    </group>
-  )
-}
-
-/** Tall window with mullions and bright daylight. */
-function Window({ x }: { x: number }) {
-  const w = 1.9
-  const h = 4.2
-  const y = 3.7
-  return (
-    <group position={[x, y, -5.97]}>
-      <mesh>
-        <planeGeometry args={[w, h]} />
-        <meshBasicMaterial color="#eaf6ff" toneMapped={false} />
-      </mesh>
-      {/* arch top */}
-      <mesh position={[0, h / 2, 0]}>
-        <circleGeometry args={[w / 2, 32, 0, Math.PI]} />
-        <meshBasicMaterial color="#d8eeff" toneMapped={false} />
-      </mesh>
-      {/* frame + mullions */}
-      {[-w / 2, -w / 6, w / 6, w / 2].map((mx) => (
-        <mesh key={`v${mx}`} position={[mx, 0, 0.03]}>
-          <boxGeometry args={[0.07, h, 0.06]} />
-          <meshStandardMaterial color="#f5f0e6" />
-        </mesh>
-      ))}
-      {[-h / 2, -h / 4, 0, h / 4, h / 2].map((my) => (
-        <mesh key={`h${my}`} position={[0, my, 0.03]}>
-          <boxGeometry args={[w, 0.07, 0.06]} />
-          <meshStandardMaterial color="#f5f0e6" />
-        </mesh>
-      ))}
-      {/* sill */}
-      <mesh position={[0, -h / 2 - 0.08, 0.15]}>
-        <boxGeometry args={[w + 0.4, 0.12, 0.35]} />
-        <meshStandardMaterial color="#f2ece0" />
-      </mesh>
-    </group>
-  )
-}
-
-/** A full wooden bookcase, books drawn as one instanced mesh. */
-function Bookcase({ position, rotation = 0, width = 3, height = 5.2, seed = 0 }: { position: [number, number, number]; rotation?: number; width?: number; height?: number; seed?: number }) {
-  const depth = 0.55
-  const levels = 6
-  const shelfH = (height - 0.3) / levels
-  const booksRef = useRef<THREE.InstancedMesh>(null)
-
-  const books = useMemo(() => {
-    const list: { x: number; y: number; w: number; h: number; d: number; tilt: number; color: string }[] = []
-    for (let level = 0; level < levels; level++) {
-      let x = -width / 2 + 0.1
-      let k = 0
-      while (x < width / 2 - 0.12) {
-        const r = seeded(seed * 1000 + level * 100 + k)
-        const bw = 0.06 + r * 0.07
-        const bh = shelfH * (0.62 + seeded(seed * 1000 + level * 100 + k + 50) * 0.3)
-        const gap = seeded(seed + level + k * 3) > 0.93 ? 0.12 : 0.004
-        const tilt = gap > 0.05 && seeded(k + level) > 0.5 ? 0.25 : 0
-        list.push({
-          x: x + bw / 2,
-          y: 0.15 + level * shelfH + 0.04 + bh / 2,
-          w: bw,
-          h: bh,
-          d: depth * (0.75 + r * 0.15),
-          tilt,
-          color: BOOK_COLORS[Math.floor(seeded(seed * 77 + level * 13 + k) * BOOK_COLORS.length)],
-        })
-        x += bw + gap
-        k++
-      }
-    }
-    return list
-  }, [seed, width, shelfH])
-
-  useEffect(() => {
-    const mesh = booksRef.current
-    if (!mesh) return
-    const dummy = new THREE.Object3D()
-    const color = new THREE.Color()
-    books.forEach((b, i) => {
-      dummy.position.set(b.x, b.y, 0.02)
-      dummy.rotation.set(0, 0, b.tilt)
-      dummy.scale.set(b.w, b.h, b.d)
-      dummy.updateMatrix()
-      mesh.setMatrixAt(i, dummy.matrix)
-      mesh.setColorAt(i, color.set(b.color))
-    })
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-  }, [books])
-
-  return (
-    <group position={position} rotation={[0, rotation, 0]}>
-      {/* back panel */}
-      <mesh position={[0, height / 2, -depth / 2]} receiveShadow>
-        <boxGeometry args={[width, height, 0.05]} />
-        <meshStandardMaterial color={WOOD_DARK} roughness={0.8} />
-      </mesh>
-      {/* sides */}
-      {[-width / 2, width / 2].map((x) => (
-        <mesh key={x} position={[x, height / 2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.12, height, depth + 0.05]} />
-          <meshStandardMaterial color={WOOD} roughness={0.6} />
-        </mesh>
-      ))}
-      {/* shelves */}
-      {Array.from({ length: levels + 1 }, (_, i) => (
-        <mesh key={i} position={[0, 0.15 + i * shelfH, 0]} receiveShadow castShadow>
-          <boxGeometry args={[width, 0.07, depth]} />
-          <meshStandardMaterial color={WOOD_LIGHT} roughness={0.6} />
-        </mesh>
-      ))}
-      {/* cornice */}
-      <mesh position={[0, height + 0.05, 0.03]} castShadow>
-        <boxGeometry args={[width + 0.25, 0.18, depth + 0.15]} />
-        <meshStandardMaterial color={WOOD_DARK} roughness={0.6} />
-      </mesh>
-      <instancedMesh ref={booksRef} args={[undefined, undefined, books.length]} castShadow receiveShadow>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial roughness={0.7} />
-      </instancedMesh>
     </group>
   )
 }
@@ -564,8 +400,9 @@ export default function LibraryScene({ opened, onOpenBook, hintLabel }: { opened
       {/* warm, daylight-lit room (lighter than a gothic library) */}
       <hemisphereLight args={["#fff3dc", "#5a3b22", 0.75]} />
       <ambientLight intensity={0.25} color="#ffe8c8" />
+      {/* daylight through the arched window, back left */}
       <directionalLight
-        position={[2, 9, -4]}
+        position={[-7, 9, -12]}
         intensity={2.1}
         color="#fff1d6"
         castShadow
@@ -579,15 +416,15 @@ export default function LibraryScene({ opened, onOpenBook, hintLabel }: { opened
       <spotLight position={[0, 6, 2]} angle={0.5} penumbra={0.8} intensity={18} color="#ffe2b0" target-position={[0, DESK_TOP, 0]} />
 
       <Floor />
-      <Rug />
+      <PersianRug />
       <Walls />
-      <Window x={-2.3} />
-      <Window x={2.3} />
-      <Bookcase position={[-5.6, 0, -5.6]} width={3.6} seed={1} />
-      <Bookcase position={[0, 0, -5.6]} width={1.6} height={2.2} seed={2} />
-      <Bookcase position={[5.6, 0, -5.6]} width={3.6} seed={3} />
-      <Bookcase position={[-7.6, 0, -1.2]} rotation={Math.PI / 2} width={6} seed={4} />
+      <ArchedWindow x={-6.2} wallLeft={-8} wallRight={8} />
+      <Bookcase position={[-2.8, 0, -5.6]} width={3.6} seed={1} />
+      <LadderAndRail x={-3.9} from={-4.5} to={-1.1} />
+      <MapWall x0={-1} x1={5} />
+      <Bookcase position={[6.3, 0, -5.6]} width={2.6} seed={3} />
       <Bookcase position={[7.6, 0, -1.2]} rotation={-Math.PI / 2} width={6} seed={5} />
+      <FloorGlobe position={[3.5, 0, 1.4]} />
 
       <Desk />
       <InkwellAndQuill />
