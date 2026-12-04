@@ -169,6 +169,12 @@ export class KartAudio {
     if (on) this.ctx.resume()
   }
 
+  /** Silence everything while the tab is hidden or the game is scrolled away. */
+  setAway(away: boolean) {
+    if (away) this.ctx.suspend()
+    else this.ctx.resume()
+  }
+
   /** Quieter music while a project card is open. */
   setDucked(ducked: boolean) {
     this.music.gain.setTargetAtTime(ducked ? 0.12 : this.musicLevel, this.ctx.currentTime, 0.2)

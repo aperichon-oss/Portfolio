@@ -466,6 +466,28 @@ function KartRace(props: KartRaceProps) {
     audio.current?.setDucked(paused)
   }, [paused])
 
+  // no sound when the tab is hidden or the game is not on screen
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let hidden = document.hidden
+    let offscreen = false
+    const apply = () => audio.current?.setAway(hidden || offscreen)
+    const onVisibility = () => {
+      hidden = document.hidden
+      apply()
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      offscreen = !entry.isIntersecting
+      apply()
+    })
+    if (root.current) observer.observe(root.current)
+    document.addEventListener("visibilitychange", onVisibility)
+    return () => {
+      observer.disconnect()
+      document.removeEventListener("visibilitychange", onVisibility)
+    }
+  }, [mode])
+
   const toggleSound = () => {
     setSound((on) => {
       saveSoundPreference(!on)
@@ -506,7 +528,7 @@ function KartRace(props: KartRaceProps) {
   const racing = mode === "race"
 
   return (
-    <div className="relative h-full w-full">
+    <div ref={root} className="relative h-full w-full">
       <Canvas camera={{ position: [329, 10.8, 1.5], fov: 52, near: 0.1, far: 2400 }} dpr={[1, 1.5]}>
         <Game {...props} onCheckpoint={handleCheckpoint} keys={keys} assist={assist} locked={locked} lights={lights} go={go} mapDot={mapDot} audio={audio} />
       </Canvas>
