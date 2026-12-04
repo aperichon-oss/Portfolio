@@ -13,6 +13,7 @@ import {
 } from "framer-motion"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { drawSynapseCover } from "@/lib/synapse-cover"
+import { playPageTurn } from "@/lib/page-turn-sound"
 
 export type BookChapter = {
   title: string
@@ -261,6 +262,8 @@ export default function SynapseBook({ chapters, language, openLabel, closeLabel,
         : Array.from({ length: flipped - clamped }, (_, i) => flipped - 1 - i)
       order.forEach((sheet, i) => {
         window.setTimeout(() => animate(angles[sheet], forward ? -180 : 0, FLIP_SPRING), i * 140)
+        // one paper sound per sheet (only a few when flipping through many)
+        if (i < 4) playPageTurn({ cover: sheet === 0, delay: i * 0.14 })
       })
       setFlipped(clamped)
     },
@@ -315,6 +318,7 @@ export default function SynapseBook({ chapters, language, openLabel, closeLabel,
       window.setTimeout(() => (justDragged.current = false), 0)
       const angle = angles[d.sheet].get()
       const turned = angle < -90
+      playPageTurn({ cover: d.sheet === 0 })
       animate(angles[d.sheet], turned ? -180 : 0, FLIP_SPRING)
       setFlipped(turned ? d.sheet + 1 : d.sheet)
     }
