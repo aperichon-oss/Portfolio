@@ -2,6 +2,7 @@
    1. the swish of the sheet moving through the air (noise, band-pass sweeping up then down),
    2. the little crackle of the paper bending (tiny random clicks),
    3. the soft "chloup" when it lands flat on the other pages (low muffled thump).
+   Everything is filtered noise: no oscillator, so nothing rings or sounds metallic.
    A rigid cover gives a heavier, shorter landing and almost no crackle. */
 
 let ctx: AudioContext | null = null
@@ -53,10 +54,12 @@ export function playPageTurn({ cover = false, delay = 0 }: { cover?: boolean; de
   if (!cover) {
     const clicks = 7 + Math.floor(Math.random() * 6)
     for (let k = 0; k < clicks; k++) {
-      const hp = c.createBiquadFilter()
-      hp.type = "highpass"
-      hp.frequency.value = 2500 + Math.random() * 2500
-      noiseBurst(c, t + 0.03 + Math.random() * flight * 0.8, 0.008 + Math.random() * 0.012, hp, 0.04 + Math.random() * 0.06, 0.002)
+      // soft, papery: a wide band in the mids rather than a bright high-pass "tick"
+      const bp = c.createBiquadFilter()
+      bp.type = "bandpass"
+      bp.frequency.value = 1200 + Math.random() * 1400
+      bp.Q.value = 0.6
+      noiseBurst(c, t + 0.03 + Math.random() * flight * 0.8, 0.015 + Math.random() * 0.02, bp, 0.025 + Math.random() * 0.03, 0.004)
     }
   }
 
@@ -65,15 +68,5 @@ export function playPageTurn({ cover = false, delay = 0 }: { cover?: boolean; de
   const lp = c.createBiquadFilter()
   lp.type = "lowpass"
   lp.frequency.value = cover ? 500 : 900
-  noiseBurst(c, land, cover ? 0.12 : 0.09, lp, cover ? 0.35 : 0.2, 0.004)
-  const thump = c.createOscillator()
-  const g = c.createGain()
-  thump.frequency.setValueAtTime(cover ? 120 : 160, land)
-  thump.frequency.exponentialRampToValueAtTime(cover ? 55 : 80, land + 0.08)
-  g.gain.setValueAtTime(0.0001, land)
-  g.gain.exponentialRampToValueAtTime(cover ? 0.22 : 0.08, land + 0.005)
-  g.gain.exponentialRampToValueAtTime(0.0001, land + 0.12)
-  thump.connect(g).connect(c.destination)
-  thump.start(land)
-  thump.stop(land + 0.15)
+  noiseBurst(c, land, cover ? 0.14 : 0.1, lp, cover ? 0.4 : 0.24, 0.004)
 }

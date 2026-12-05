@@ -5,7 +5,7 @@ import { Canvas, useFrame } from "@react-three/fiber"
 import { Html } from "@react-three/drei"
 import * as THREE from "three"
 import { drawPageEdges, drawSynapseCover } from "@/lib/synapse-cover"
-import { ArchedWindow, Bookcase, FloorGlobe, LadderAndRail, MapWall, PersianRug } from "./library-room"
+import { ArchedWindow, Bookcase, DeskChair, LadderAndRail, MapWall, PersianRug } from "./library-room"
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -76,24 +76,19 @@ function Floor() {
 }
 
 function Walls() {
-  // the back wall (with the window opening) is drawn by ArchedWindow
+  // the left wall (with the window opening) is drawn by ArchedWindow
   return (
     <group>
-      {[-8, 8].map((x) => (
+      <mesh position={[0, 4, -6]} receiveShadow>
+        <planeGeometry args={[16, 8]} />
+        <meshStandardMaterial color="#e8dac0" roughness={0.95} />
+      </mesh>
+      {[8].map((x) => (
         <mesh key={x} position={[x, 4, 0]} rotation={[0, x < 0 ? Math.PI / 2 : -Math.PI / 2, 0]} receiveShadow>
           <planeGeometry args={[14, 8]} />
           <meshStandardMaterial color="#e8dac0" roughness={0.95} />
         </mesh>
       ))}
-      {/* wainscoting under the window */}
-      <mesh position={[-6.2, 0.6, -5.97]}>
-        <planeGeometry args={[3.6, 1.2]} />
-        <meshStandardMaterial color={WOOD} roughness={0.7} />
-      </mesh>
-      <mesh position={[-6.2, 1.22, -5.94]}>
-        <boxGeometry args={[3.6, 0.08, 0.08]} />
-        <meshStandardMaterial color={WOOD_DARK} />
-      </mesh>
     </group>
   )
 }
@@ -378,8 +373,9 @@ function CameraRig({ focused }: { focused: boolean }) {
       target.set(0, DESK_TOP + 2.4, 0.9)
       look.lerp(new THREE.Vector3(0, DESK_TOP, 0.1), Math.min(1, delta * 3))
     } else {
-      target.set(pointer.x * 1.0, 4.9 + pointer.y * 0.4, 6.1)
-      look.lerp(new THREE.Vector3(0, DESK_TOP + 0.35, -1.1), Math.min(1, delta * 3))
+      // the mouse turns the head: look into the corners, at the window, the shelves
+      target.set(pointer.x * 2.2, 4.9 + pointer.y * 0.6, 6.1)
+      look.lerp(new THREE.Vector3(pointer.x * 5, DESK_TOP + 0.35 + pointer.y * 1.4, -1.1), Math.min(1, delta * 3))
     }
     camera.position.lerp(target, Math.min(1, delta * (focused ? 2.2 : 1.5)))
     camera.lookAt(look)
@@ -402,7 +398,7 @@ export default function LibraryScene({ opened, onOpenBook, hintLabel }: { opened
       <ambientLight intensity={0.25} color="#ffe8c8" />
       {/* daylight through the arched window, back left */}
       <directionalLight
-        position={[-7, 9, -12]}
+        position={[-15, 9, -2.5]}
         intensity={2.1}
         color="#fff1d6"
         castShadow
@@ -418,13 +414,18 @@ export default function LibraryScene({ opened, onOpenBook, hintLabel }: { opened
       <Floor />
       <PersianRug />
       <Walls />
-      <ArchedWindow x={-6.2} wallLeft={-8} wallRight={8} />
-      <Bookcase position={[-2.8, 0, -5.6]} width={3.6} seed={1} />
-      <LadderAndRail x={-3.9} from={-4.5} to={-1.1} />
+      {/* left wall: window towards the back, a bookcase towards the front corner */}
+      <ArchedWindow position={[-7.99, -2.8]} rotation={Math.PI / 2} wallFrom={-9.8} wallTo={3.2} />
+      <Bookcase position={[-7.6, 0, 1.6]} rotation={Math.PI / 2} width={4.6} seed={6} />
+      {/* back wall: bookcase with the ladder, the map panel, a last bookcase */}
+      <Bookcase position={[-4.4, 0, -5.6]} width={6.8} seed={1} />
+      <LadderAndRail x={-3.9} from={-7.7} to={-1.1} />
       <MapWall x0={-1} x1={5} />
       <Bookcase position={[6.3, 0, -5.6]} width={2.6} seed={3} />
-      <Bookcase position={[7.6, 0, -1.2]} rotation={-Math.PI / 2} width={6} seed={5} />
-      <FloorGlobe position={[3.5, 0, 1.4]} />
+      {/* right wall, full of books */}
+      <Bookcase position={[7.6, 0, -1.75]} rotation={-Math.PI / 2} width={7.1} seed={5} />
+      <Bookcase position={[7.6, 0, 3.8]} rotation={-Math.PI / 2} width={3.6} seed={7} />
+      <DeskChair position={[0, 0, -1.55]} />
 
       <Desk />
       <InkwellAndQuill />

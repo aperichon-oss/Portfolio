@@ -107,6 +107,9 @@ export function Bookcase({
     })
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    // bounds of all the books, not of one unit box at the origin: otherwise a
+    // whole bookcase seen from the side was culled and looked empty
+    mesh.computeBoundingSphere()
   }, [books])
 
   return (
@@ -407,7 +410,7 @@ export function MapWall({ x0, x1 }: { x0: number; x1: number }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Arched window on the back wall (where the left bookcase was)       */
+/* Arched window on the left wall                                      */
 /* ------------------------------------------------------------------ */
 
 const WIN_W = 2.6
@@ -425,16 +428,17 @@ function windowOutline(w: number, rect: number, grow = 0) {
   return s
 }
 
-export function ArchedWindow({ x, wallLeft, wallRight }: { x: number; wallLeft: number; wallRight: number }) {
+/** `along` = position of the window along its wall; wallFrom/wallTo = extent of the plaster wall, in the same local axis. */
+export function ArchedWindow({ position, rotation, wallFrom, wallTo }: { position: [number, number]; rotation: number; wallFrom: number; wallTo: number }) {
   const parts = useMemo(() => {
     const r = WIN_W / 2
     // plaster wall with the window opening
     const wall = new THREE.Shape()
-    wall.moveTo(wallLeft - x, -WIN_Y0)
-    wall.lineTo(wallRight - x, -WIN_Y0)
-    wall.lineTo(wallRight - x, 8 - WIN_Y0)
-    wall.lineTo(wallLeft - x, 8 - WIN_Y0)
-    wall.lineTo(wallLeft - x, -WIN_Y0)
+    wall.moveTo(wallFrom, -WIN_Y0)
+    wall.lineTo(wallTo, -WIN_Y0)
+    wall.lineTo(wallTo, 8 - WIN_Y0)
+    wall.lineTo(wallFrom, 8 - WIN_Y0)
+    wall.lineTo(wallFrom, -WIN_Y0)
     wall.holes.push(windowOutline(WIN_W, WIN_RECT, 0.28))
     // white surround (deep reveal)
     const surround = windowOutline(WIN_W, WIN_RECT, 0.28)
@@ -471,7 +475,7 @@ export function ArchedWindow({ x, wallLeft, wallRight }: { x: number; wallLeft: 
       sky,
       r,
     }
-  }, [x, wallLeft, wallRight])
+  }, [wallFrom, wallTo])
 
   const r = parts.r
   const bar = (key: string, x: number, y: number, w: number, h: number, rot = 0) => (
@@ -483,8 +487,8 @@ export function ArchedWindow({ x, wallLeft, wallRight }: { x: number; wallLeft: 
   const cols = [-r / 2, 0, r / 2]
   const rows = [WIN_RECT * 0.25, WIN_RECT * 0.5, WIN_RECT * 0.75]
   return (
-    // the back wall itself, with the opening; local z points into the room
-    <group position={[x, WIN_Y0, -6]}>
+    // the wall itself, with the opening; local z points into the room
+    <group position={[position[0], WIN_Y0, position[1]]} rotation={[0, rotation, 0]}>
       <mesh geometry={parts.wall} receiveShadow>
         <meshStandardMaterial color="#e8dac0" roughness={0.95} />
       </mesh>
@@ -615,18 +619,6 @@ export function PersianRug() {
             ctx.fill()
           }
         }
-        // central medallion
-        ctx.fillStyle = "#1e2236"
-        ctx.beginPath()
-        ctx.ellipse(w / 2, h / 2, w * 0.2, h * 0.24, 0, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.strokeStyle = "#d4b06a"
-        ctx.lineWidth = 4
-        ctx.stroke()
-        ctx.fillStyle = "#a8402e"
-        ctx.beginPath()
-        ctx.ellipse(w / 2, h / 2, w * 0.09, h * 0.12, 0, 0, Math.PI * 2)
-        ctx.fill()
       }),
     [],
   )
@@ -635,5 +627,70 @@ export function PersianRug() {
       <planeGeometry args={[8, 5.4]} />
       <meshStandardMaterial map={texture} roughness={1} />
     </mesh>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Leather desk chair (behind the desk, facing the room)               */
+/* ------------------------------------------------------------------ */
+
+export function DeskChair({ position }: { position: [number, number, number] }) {
+  const leather = useMemo(() => new THREE.MeshStandardMaterial({ color: "#7a3f1f", roughness: 0.55 }), [])
+  const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: "#2a2422", roughness: 0.4, metalness: 0.4 }), [])
+  const tufts = useMemo(() => {
+    const list: [number, number][] = []
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) list.push([-0.45 + col * 0.3 + (row % 2) * 0.15, 0.35 + row * 0.32])
+    return list.filter(([x]) => x < 0.5)
+  }, [])
+  return (
+    <group position={position}>
+      {/* five-star swivel base */}
+      {[0, 1, 2, 3, 4].map((i) => {
+        const a = (i / 5) * Math.PI * 2
+        return (
+          <group key={i} rotation={[0, a, 0]}>
+            <mesh position={[0, 0.12, 0.3]} material={dark}>
+              <boxGeometry args={[0.07, 0.05, 0.6]} />
+            </mesh>
+            <mesh position={[0, 0.05, 0.58]} material={dark}>
+              <sphereGeometry args={[0.05, 10, 10]} />
+            </mesh>
+          </group>
+        )
+      })}
+      <mesh position={[0, 0.4, 0]} material={dark}>
+        <cylinderGeometry args={[0.05, 0.07, 0.55, 12]} />
+      </mesh>
+      {/* seat */}
+      <mesh position={[0, 0.78, 0]} castShadow material={leather}>
+        <boxGeometry args={[1.1, 0.2, 1]} />
+      </mesh>
+      {/* tufted back, slightly reclined, on the far side of the seat */}
+      <group position={[0, 0.85, -0.45]} rotation={[-0.12, 0, 0]}>
+        <mesh position={[0, 0.65, 0]} castShadow material={leather}>
+          <boxGeometry args={[1.1, 1.3, 0.2]} />
+        </mesh>
+        <mesh position={[0, 1.32, 0]} rotation={[0, 0, Math.PI / 2]} material={leather}>
+          <cylinderGeometry args={[0.12, 0.12, 1.12, 16]} />
+        </mesh>
+        {tufts.map(([x, y]) => (
+          <mesh key={`${x}${y}`} position={[x, y, 0.105]}>
+            <sphereGeometry args={[0.025, 8, 8]} />
+            <meshStandardMaterial color="#4a2410" />
+          </mesh>
+        ))}
+      </group>
+      {/* rolled arms */}
+      {[-0.58, 0.58].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 1.08, -0.05]} rotation={[Math.PI / 2, 0, 0]} castShadow material={leather}>
+            <cylinderGeometry args={[0.09, 0.09, 0.85, 14]} />
+          </mesh>
+          <mesh position={[x, 0.93, 0.0]} material={leather}>
+            <boxGeometry args={[0.12, 0.3, 0.8]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
   )
 }
