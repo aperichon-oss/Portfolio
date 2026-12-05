@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "framer-motion"
 import Image from "next/image"
-import { GraduationCap, ExternalLink, Github, DoorOpen, ChevronRight, ArrowDown } from "lucide-react"
+import { GraduationCap, ExternalLink, Github, ChevronRight, ArrowDown } from "lucide-react"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { useLanguage } from "@/lib/language-context"
 import { assetPath } from "@/lib/asset-path"
+import { DOOR, EugeniaFacade, FacadeDoor } from "@/components/eugenia-facade"
 
 export default function EugeniaSchoolPage() {
   const { t, language } = useLanguage()
@@ -17,11 +18,11 @@ export default function EugeniaSchoolPage() {
   const [showEasterEgg, setShowEasterEgg] = useState(false)
   const sceneScrollRef = useRef<HTMLDivElement>(null)
 
-  // Steps configuration - hotspot positions match the black dots in images
+  // Steps configuration - hotspot positions are where the doors / passages are drawn
   const steps = [
     {
       id: "facade",
-      image: assetPath("/images/eugenia/facade.webp"),
+      image: "",
       title: "Eugenia School",
       subtitle: language === "fr" ? "École Supérieure en Data & IA" : "Higher Education in Data & AI",
       isLanding: true,
@@ -107,6 +108,11 @@ export default function EugeniaSchoolPage() {
 
   const currentStepData = steps[currentStep]
 
+  // the front door swings open, then we walk in
+  const [doorOpen, setDoorOpen] = useState(false)
+  // hotspots appear once the scene image is on screen (never over an empty frame)
+  const [loadedStep, setLoadedStep] = useState(-1)
+
   // "Walk" into the next room: zoom the camera into the hotspot, then swap scenes.
   const [walkTo, setWalkTo] = useState<{ x: number; y: number } | null>(null)
   const goTo = (step: number, origin: { x: number; y: number } = { x: 50, y: 58 }) => {
@@ -115,7 +121,14 @@ export default function EugeniaSchoolPage() {
     window.setTimeout(() => {
       setCurrentStep(step)
       setWalkTo(null)
+      setDoorOpen(false)
     }, 700)
+  }
+  const enterSchool = () => {
+    if (doorOpen) return
+    setDoorOpen(true)
+    // zoom through the doorway once the leaves are open
+    window.setTimeout(() => goTo(1, { x: ((DOOR.x + DOOR.w / 2) / 1600) * 100, y: ((DOOR.y + DOOR.h / 2) / 900) * 100 }), 650)
   }
 
   // Subtle mouse parallax for depth
@@ -196,14 +209,24 @@ export default function EugeniaSchoolPage() {
                     animate={{ scale: [1, 1.05, 1] }}
                     transition={{ duration: 24, repeat: Infinity, ease: "easeInOut" }}
                   >
-                    <Image
-                      src={currentStepData.image}
-                      alt={currentStepData.title}
-                      fill
-                      className="object-contain"
-                      onLoad={centerScene}
-                      priority
-                    />
+                    {currentStepData.isLanding ? (
+                      <>
+                        <EugeniaFacade />
+                        <FacadeDoor open={doorOpen} onOpen={enterSchool} label={language === "fr" ? "Entrer dans l'école" : "Enter the school"} />
+                      </>
+                    ) : (
+                      <Image
+                        src={currentStepData.image}
+                        alt={currentStepData.title}
+                        fill
+                        className="object-contain"
+                        onLoad={() => {
+                          setLoadedStep(currentStep)
+                          centerScene()
+                        }}
+                        priority
+                      />
+                    )}
                     {/* light & vignette */}
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/55" />
                     <div className="pointer-events-none absolute inset-0 [background:radial-gradient(ellipse_at_50%_45%,transparent_45%,rgba(0,0,0,0.55))]" />
@@ -214,7 +237,7 @@ export default function EugeniaSchoolPage() {
                     />
 
                     {/* Hotspots: glowing doors with the destination name */}
-                    {currentStepData.hotspots?.map((hotspot, index) => (
+                    {loadedStep === currentStep && currentStepData.hotspots?.map((hotspot, index) => (
                       <motion.button
                         key={index}
                         onClick={() => goTo(hotspot.nextStep, { x: hotspot.x, y: hotspot.y })}
@@ -271,24 +294,7 @@ export default function EugeniaSchoolPage() {
                   )}
                 </motion.div>
 
-                {/* Center - Landing CTA */}
-                {currentStepData.isLanding && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.4 }}
-                    className="flex-1 flex items-center justify-center"
-                  >
-                    <Button
-                      size="lg"
-                      className="pointer-events-auto bg-[#8B2346] hover:bg-[#6B1A36] text-white shadow-2xl text-lg px-10 py-7 rounded-full"
-                      onClick={() => goTo(1)}
-                    >
-                      <DoorOpen className="w-6 h-6 mr-3" />
-                      {language === "fr" ? "Entrer" : "Enter"}
-                    </Button>
-                  </motion.div>
-                )}
+                {/* Landing: the drawn front door itself is the way in */}
 
                 {/* Bottom - Content text */}
                 {currentStepData.content && !currentStepData.isLanding && (

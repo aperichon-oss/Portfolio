@@ -87,8 +87,9 @@ function Avatar({ index, size = 48, active = false }: { index: number; size?: nu
 function ZigzagLink({ color = PINK }: { color?: string }) {
   return (
     <svg viewBox="0 0 60 24" className="h-6 w-12 shrink-0 sm:w-16" aria-hidden="true">
-      <path d="M2 12 L12 4 L22 20 L32 4 L42 20 L52 8" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M48 4 L56 8 L50 14" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      {/* the zigzag settles on the middle line, so the arrowhead points the same way as the stroke */}
+      <path d="M2 12 L9 5 L16 19 L23 5 L30 19 L37 12 L56 12" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M49 5 L57 12 L49 19" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -192,6 +193,44 @@ function RoundNote({ round, lang }: { round: number; lang: Lang }) {
       {title(fr ? "Présentation débloquée !" : "Presentation unlocked!", VIOLET)}
       <p>{fr ? "Dernière étape : la révélation de la chaîne, avec la présentation du projet et les liens." : "Last step: the chain reveal, with the project deck and links."}</p>
     </>
+  )
+}
+
+
+/** The project deck and links: end of the game, and the "skip the game" summary. */
+function ProjectDeck({ fr, onRestart }: { fr: boolean; onRestart: () => void }) {
+  return (
+      <Glass className="p-5 sm:p-6">
+        <p className={`${display.className} mb-4 text-3xl font-extrabold`}>{fr ? "La présentation du projet" : "The project deck"}</p>
+        <div className="aspect-video w-full overflow-hidden rounded-2xl border border-white/15">
+          <iframe src="https://www.canva.com/design/DAG_cLuhVSw/synMzn4iF9134bSFYLI5dA/view?embed" className="h-full w-full" allowFullScreen title="ZigZag" />
+        </div>
+        <div className="mt-5 flex flex-wrap gap-3 text-sm font-semibold">
+          <a
+            href="https://github.com/jeanlisek/ZigZag"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-white transition hover:-translate-y-0.5"
+            style={{ background: `linear-gradient(90deg, ${PINK}, ${ORANGE})` }}
+          >
+            <Github className="h-4 w-4" />
+            {fr ? "Code source" : "Source code"}
+          </a>
+          <a
+            href="https://www.canva.com/design/DAG_cLuhVSw/synMzn4iF9134bSFYLI5dA/view"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 py-2.5 transition hover:bg-white/20"
+          >
+            <ExternalLink className="h-4 w-4" />
+            {fr ? "Ouvrir dans Canva" : "Open in Canva"}
+          </a>
+          <button type="button" onClick={onRestart} className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 py-2.5 transition hover:bg-white/20">
+            <RotateCcw className="h-4 w-4" />
+            {fr ? "Rejouer" : "Play again"}
+          </button>
+        </div>
+      </Glass>
   )
 }
 
@@ -430,7 +469,7 @@ function DrawingBoard({ lang, onSubmit, secondsLeft }: { lang: Lang; onSubmit: (
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
-type Phase = "lobby" | "draw" | "passing" | "guess" | "final"
+type Phase = "lobby" | "draw" | "passing" | "guess" | "final" | "summary"
 type Guess = { text: string; correct: boolean }
 
 export default function ZigZagPage() {
@@ -551,7 +590,16 @@ export default function ZigZagPage() {
                 <span className="text-xs font-semibold text-white/80">{fr ? player.name : player.nameEn}</span>
               </div>
             ))}
-            {phase !== "lobby" && phase !== "final" && (
+            {phase !== "final" && phase !== "summary" && (
+              <button
+                type="button"
+                onClick={() => setPhase("summary")}
+                className={`${phase === "lobby" ? "ml-auto" : "order-last ml-3"} rounded-2xl border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90 transition hover:bg-white/20`}
+              >
+                {fr ? "Passer le jeu →" : "Skip the game →"}
+              </button>
+            )}
+            {phase !== "lobby" && phase !== "final" && phase !== "summary" && (
               <div className="ml-auto flex items-center gap-2">
                 {ROUNDS.map((_, i) => (
                   <span
@@ -732,37 +780,25 @@ export default function ZigZagPage() {
                   ))}
                 </div>
 
-                <Glass className="p-5 sm:p-6">
-                  <p className={`${display.className} mb-4 text-3xl font-extrabold`}>{fr ? "La présentation du projet" : "The project deck"}</p>
-                  <div className="aspect-video w-full overflow-hidden rounded-2xl border border-white/15">
-                    <iframe src="https://www.canva.com/design/DAG_cLuhVSw/synMzn4iF9134bSFYLI5dA/view?embed" className="h-full w-full" allowFullScreen title="ZigZag" />
-                  </div>
-                  <div className="mt-5 flex flex-wrap gap-3 text-sm font-semibold">
-                    <a
-                      href="https://github.com/jeanlisek/ZigZag"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-white transition hover:-translate-y-0.5"
-                      style={{ background: `linear-gradient(90deg, ${PINK}, ${ORANGE})` }}
-                    >
-                      <Github className="h-4 w-4" />
-                      {fr ? "Code source" : "Source code"}
-                    </a>
-                    <a
-                      href="https://www.canva.com/design/DAG_cLuhVSw/synMzn4iF9134bSFYLI5dA/view"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 py-2.5 transition hover:bg-white/20"
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                      {fr ? "Ouvrir dans Canva" : "Open in Canva"}
-                    </a>
-                    <button type="button" onClick={restart} className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 py-2.5 transition hover:bg-white/20">
-                      <RotateCcw className="h-4 w-4" />
-                      {fr ? "Rejouer" : "Play again"}
-                    </button>
-                  </div>
-                </Glass>
+                <ProjectDeck fr={fr} onRestart={restart} />
+              </motion.div>
+            )}
+            {/* SUMMARY: everything about the project on one page, no game */}
+            {phase === "summary" && (
+              <motion.div key="summary" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-6">
+                <div className="flex items-center justify-center gap-4">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={mascot("reveal")} alt="" aria-hidden="true" className="w-20" />
+                  <h2 className={`${display.className} text-center text-4xl font-extrabold sm:text-5xl`}>{fr ? "Le projet en bref" : "The project at a glance"}</h2>
+                </div>
+                <div className="grid gap-5 md:grid-cols-3">
+                  {[0, 1, 2].map((i) => (
+                    <Panel key={i} className="p-5 text-[#2d1b4e] sm:p-6">
+                      <RoundNote round={i} lang={lang} />
+                    </Panel>
+                  ))}
+                </div>
+                <ProjectDeck fr={fr} onRestart={restart} />
               </motion.div>
             )}
           </AnimatePresence>

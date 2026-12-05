@@ -557,7 +557,7 @@ export default function SynapsePage() {
               className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center"
             >
               <span className="rounded-full border border-amber-300/40 bg-amber-950/75 px-5 py-2 text-sm font-medium text-amber-100 backdrop-blur">
-                {language === "fr" ? "Clique sur le livre posé sur le bureau" : "Click the book lying on the desk"}
+                {language === "fr" ? "Clique sur le livre · glisse pour regarder autour" : "Click the book · drag to look around"}
               </span>
             </motion.div>
           )}

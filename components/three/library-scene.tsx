@@ -307,6 +307,7 @@ function SynapseBook3D({ onOpen, opened, hintLabel }: { onOpen: () => void; open
       rotation={[0, -0.12, 0]}
       onClick={(event) => {
         event.stopPropagation()
+        if (event.delta > 6) return // that was a drag to look around, not a click
         onOpen()
       }}
       onPointerOver={(event) => {
@@ -365,15 +366,18 @@ function SynapseBook3D({ onOpen, opened, hintLabel }: { onOpen: () => void; open
 /* Camera: gentle parallax, then fly over the book                     */
 /* ------------------------------------------------------------------ */
 
-function CameraRig({ focused }: { focused: boolean }) {
+type View = { yaw: number; pitch: number }
+
+function CameraRig({ focused, view }: { focused: boolean; view: React.RefObject<View> }) {
   const target = useMemo(() => new THREE.Vector3(), [])
   const look = useMemo(() => new THREE.Vector3(0, DESK_TOP, 0), [])
-  useFrame(({ camera, pointer }, delta) => {
+  useFrame(({ camera }, delta) => {
+    const pointer = { x: view.current.yaw, y: view.current.pitch }
     if (focused) {
       target.set(0, DESK_TOP + 2.4, 0.9)
       look.lerp(new THREE.Vector3(0, DESK_TOP, 0.1), Math.min(1, delta * 3))
     } else {
-      // the mouse turns the head: look into the corners, at the window, the shelves
+      // click-and-drag turns the head: look into the corners, at the window, the shelves
       target.set(pointer.x * 2.2, 4.9 + pointer.y * 0.6, 6.1)
       look.lerp(new THREE.Vector3(pointer.x * 5, DESK_TOP + 0.35 + pointer.y * 1.4, -1.1), Math.min(1, delta * 3))
     }
@@ -388,7 +392,39 @@ function CameraRig({ focused }: { focused: boolean }) {
 /* ------------------------------------------------------------------ */
 
 export default function LibraryScene({ opened, onOpenBook, hintLabel }: { opened: boolean; onOpenBook: () => void; hintLabel: string }) {
+  // drag the room like grabbing it: drag left to look right, drag up to look down
+  const view = useRef<View>({ yaw: 0, pitch: 0 })
+  const drag = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null)
+  const [grabbing, setGrabbing] = useState(false)
   return (
+    <div
+      className={`h-full w-full ${opened ? "" : grabbing ? "cursor-grabbing" : "cursor-grab"}`}
+      style={{ touchAction: "pan-y" }}
+      onPointerDown={(event) => {
+        if (opened || event.button !== 0) return
+        drag.current = { x: event.clientX, y: event.clientY, yaw: view.current.yaw, pitch: view.current.pitch }
+        setGrabbing(true)
+      }}
+      onPointerMove={(event) => {
+        const d = drag.current
+        if (!d) return
+        const box = event.currentTarget.getBoundingClientRect()
+        view.current.yaw = THREE.MathUtils.clamp(d.yaw - ((event.clientX - d.x) / box.width) * 2.4, -1, 1)
+        view.current.pitch = THREE.MathUtils.clamp(d.pitch + ((event.clientY - d.y) / box.height) * 2, -1, 1)
+      }}
+      onPointerUp={() => {
+        drag.current = null
+        setGrabbing(false)
+      }}
+      onPointerLeave={() => {
+        drag.current = null
+        setGrabbing(false)
+      }}
+      onPointerCancel={() => {
+        drag.current = null
+        setGrabbing(false)
+      }}
+    >
     <Canvas shadows camera={{ position: [0, 4.9, 6.1], fov: 46 }} dpr={[1, 1.75]} onPointerMissed={() => (document.body.style.cursor = "")}>
       <color attach="background" args={["#2a1d14"]} />
       <fog attach="fog" args={["#2a1d14", 14, 26]} />
@@ -435,7 +471,8 @@ export default function LibraryScene({ opened, onOpenBook, hintLabel }: { opened
       <Papers />
       <SynapseBook3D onOpen={onOpenBook} opened={opened} hintLabel={hintLabel} />
 
-      <CameraRig focused={opened} />
+      <CameraRig focused={opened} view={view} />
     </Canvas>
+    </div>
   )
 }

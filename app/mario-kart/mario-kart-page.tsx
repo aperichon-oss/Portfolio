@@ -48,6 +48,7 @@ export default function MarioKartPage() {
   const [lapTime, setLapTime] = useState(0)
   const [cubes, setCubes] = useState({ collected: 0, total: 24 })
   const [raceId, setRaceId] = useState(0)
+  const [skipped, setSkipped] = useState(false)
 
   const contextLabel = t("mario.checkpoint.context")
   const demoLabel = t("mario.checkpoint.demo")
@@ -168,7 +169,27 @@ export default function MarioKartPage() {
             </div>
           )}
 
-          {!raceComplete ? (
+          {skipped ? (
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="mx-auto flex max-w-3xl flex-col gap-5">
+              <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl bg-[#0b0d26] p-5 text-white shadow-xl">
+                <div>
+                  <div className="mb-2 inline-flex rounded-md bg-[#0b6b3a] px-2.5 py-1 text-[11px] font-bold text-white ring-2 ring-white/80">
+                    {fr ? "Le projet en bref" : "The project at a glance"}
+                  </div>
+                  <h2 className="text-2xl font-black uppercase tracking-tight md:text-3xl">
+                    Mario Kart <span className="text-[#ffd23f]">World Records</span>
+                  </h2>
+                </div>
+                <Button onClick={() => setSkipped(false)} className="rounded-full bg-[#ffd23f] font-black text-[#14122a] hover:bg-[#ffe27a]">
+                  <Play className="mr-2 h-4 w-4" />
+                  {fr ? "Faire la course quand même" : "Race anyway"}
+                </Button>
+              </div>
+              <ContextContent t={t} />
+              <DemoContent t={t} />
+              <PresentationContent t={t} />
+            </motion.div>
+          ) : !raceComplete ? (
             <div className={`relative h-[min(74vh,660px)] min-h-[440px] overflow-hidden rounded-2xl border border-white/10 bg-[#0b0d26] shadow-2xl ${raceStarted ? "mt-8" : ""}`}>
               <KartRace
                 key={raceId}
@@ -223,6 +244,13 @@ export default function MarioKartPage() {
                         <Play className="mr-2 h-5 w-5" />
                         {t("mario.startRace")}
                       </Button>
+                      <button
+                        type="button"
+                        onClick={() => setSkipped(true)}
+                        className="rounded-full border border-white/25 bg-black/30 px-4 py-1.5 text-xs font-semibold text-white/85 backdrop-blur transition hover:bg-white/15"
+                      >
+                        {fr ? "Passer la course → voir le projet" : "Skip the race → see the project"}
+                      </button>
                       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-white/75">
                         <span className="inline-flex items-center gap-1.5">
                           <Keyboard className="h-3.5 w-3.5" />
@@ -378,7 +406,7 @@ export default function MarioKartPage() {
 }
 
 // Content Components
-function ContextContent({ t, onContinue }: { t: (key: string) => string; onContinue: () => void }) {
+function ContextContent({ t, onContinue }: { t: (key: string) => string; onContinue?: () => void }) {
   return (
     <Card className="p-6 bg-card border-mario-red/30">
       <div className="flex items-center gap-3 mb-4">
@@ -413,15 +441,17 @@ function ContextContent({ t, onContinue }: { t: (key: string) => string; onConti
         ))}
       </div>
       
-      <Button onClick={onContinue} className="bg-mario-red hover:bg-mario-red/90 text-white">
-        {t("mario.continue")}
-        <ChevronRight className="w-4 h-4 ml-2" />
-      </Button>
+      {onContinue && (
+        <Button onClick={onContinue} className="bg-mario-red hover:bg-mario-red/90 text-white">
+          {t("mario.continue")}
+          <ChevronRight className="w-4 h-4 ml-2" />
+        </Button>
+      )}
     </Card>
   )
 }
 
-function DemoContent({ t, onContinue }: { t: (key: string) => string; onContinue: () => void }) {
+function DemoContent({ t, onContinue }: { t: (key: string) => string; onContinue?: () => void }) {
   return (
     <Card className="p-6 bg-card border-mario-yellow/30">
       <div className="flex items-center gap-3 mb-4">
@@ -450,15 +480,17 @@ function DemoContent({ t, onContinue }: { t: (key: string) => string; onContinue
         <span className="text-foreground">{t("mario.demo.csvOutput")}</span>
       </div>
       
-      <Button onClick={onContinue} className="bg-mario-yellow hover:bg-mario-yellow/90 text-black">
-        {t("mario.continue")}
-        <ChevronRight className="w-4 h-4 ml-2" />
-      </Button>
+      {onContinue && (
+        <Button onClick={onContinue} className="bg-mario-yellow hover:bg-mario-yellow/90 text-black">
+          {t("mario.continue")}
+          <ChevronRight className="w-4 h-4 ml-2" />
+        </Button>
+      )}
     </Card>
   )
 }
 
-function PresentationContent({ t, onContinue }: { t: (key: string) => string; onContinue: () => void }) {
+function PresentationContent({ t, onContinue }: { t: (key: string) => string; onContinue?: () => void }) {
   return (
     <Card className="p-6 bg-card border-mario-green/30">
       <div className="flex items-center gap-3 mb-4">
@@ -480,10 +512,12 @@ function PresentationContent({ t, onContinue }: { t: (key: string) => string; on
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button onClick={onContinue} className="w-full bg-mario-green hover:bg-mario-green/90 text-white sm:w-auto">
-          {t("mario.finish")}
-          <ChevronRight className="w-4 h-4 ml-2" />
-        </Button>
+        {onContinue && (
+          <Button onClick={onContinue} className="w-full bg-mario-green hover:bg-mario-green/90 text-white sm:w-auto">
+            {t("mario.finish")}
+            <ChevronRight className="w-4 h-4 ml-2" />
+          </Button>
+        )}
         <Button asChild variant="outline" className="w-full sm:w-auto">
           <a 
             href="https://www.canva.com/design/DAG2bg_YYyc/fC8KOg4yLi4X-3XNwipbNg/view" 
